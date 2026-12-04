@@ -7,12 +7,13 @@ sample clock it is fully reproducible, which makes it ideal for validation,
 regression testing and exporting WAVs for A/B comparison against references.
 """
 
-import wave
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 
 from .engine import AudioEngine
+from .wav_io import write_wav
 from ..music.player import MusicPlayer
 from ..config import SAMPLE_RATE, BUFFER_SIZE
 
@@ -38,27 +39,16 @@ def render_file(filepath: str, sample_rate: int = SAMPLE_RATE,
     return np.concatenate(blocks).astype(np.float32)
 
 
-def write_wav(path: str, audio: np.ndarray, sample_rate: int = SAMPLE_RATE):
-    """Write a mono float32 array to a 16-bit PCM WAV file."""
-    clipped = np.clip(audio, -1.0, 1.0)
-    pcm = (clipped * 32767.0).astype("<i2")
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        wav.writeframes(pcm.tobytes())
-
-
-def render_file_to_wav(filepath: str, out_path: str = None,
+def render_file_to_wav(filepath: str, out_path: Optional[str] = None,
                        sample_rate: int = SAMPLE_RATE) -> tuple[str, np.ndarray]:
     """Render a .nau file and write it to a WAV, returning (path, audio)."""
     audio = render_file(filepath, sample_rate=sample_rate)
     if out_path is None:
         out_dir = Path("recordings")
         out_dir.mkdir(exist_ok=True)
-        out_path = out_dir / (Path(filepath).stem + ".wav")
-    write_wav(out_path, audio, sample_rate)
-    return str(out_path), audio
+        out_path = str(out_dir / (Path(filepath).stem + ".wav"))
+    saved = write_wav(out_path, audio, sample_rate)
+    return saved, audio
 
 
 if __name__ == "__main__":

@@ -7,9 +7,19 @@ The `.nau` (NES Audio) format is a YAML-based file format for storing NES-style 
 ```yaml
 title: "Song Title"
 composer: "Composer Name"
-tempo: 120                    # Beats per minute
+tempo: 120                    # Beats per minute (must be > 0)
 time_signature: "4/4"         # Time signature
 duration: 0.0                 # Optional, auto-calculated if omitted
+loop_start: 4.0               # Optional loop-point in seconds (or loop_start_beat)
+region: "ntsc"                # Optional: "ntsc" (default) or "pal"
+
+samples:                      # Optional DMC sample bank
+  kick:
+    data: [0.0, 0.8, -0.6, 0.2]       # Normalized PCM floats in [-1.0, 1.0]
+  snare_dpcm:
+    dpcm: "qqqqqg=="                  # Base64 (or byte list) 1-bit NES DPCM
+    rate_index: 15                    # 0..15 hardware DMC rate index
+    initial_level: 64                 # 0..127 initial delta counter
 
 channels:
   # Channel definitions here
@@ -25,10 +35,16 @@ pulse1:
   duty_cycle: 0.5             # 0.125, 0.25, 0.5, or 0.75
   volume: 0.8                 # 0.0 to 1.0
   notes:
-    - time: 0.0               # Start time in seconds
-      pitch: "C4"             # Scientific pitch notation
-      duration: 0.5           # Duration in seconds
+    - time: 0.0               # Start time in seconds (or use `beat`)
+      pitch: "C4"             # Scientific pitch notation, Hz, or "REST"
+      duration: 0.5           # Duration in seconds (or use `beats`)
       volume: 1.0             # Optional note volume multiplier
+      duty_cycle: 0.25        # Optional per-note duty override
+      decay: 0.3              # Optional 4-bit stepped volume decay (seconds)
+      slide_to: "G4"          # Optional pitch slide target
+      vibrato_depth: 0.25     # Optional vibrato depth (semitones)
+      vibrato_rate: 6.0       # Optional vibrato rate (Hz)
+      legato: false           # Optional: omit re-articulation gap from prior note
 ```
 
 ### Triangle Channel
@@ -41,6 +57,9 @@ triangle:
     - time: 0.0
       pitch: "C3"
       duration: 1.0
+      slide_to: "G2"          # Optional pitch slide
+      vibrato_depth: 0.1      # Optional vibrato
+      vibrato_rate: 5.0
 ```
 
 ### Noise Channel
@@ -54,18 +73,21 @@ noise:
     - time: 0.0
       period: 8               # 0-15 (lower = higher pitch)
       duration: 0.2
+      mode: "periodic"        # Optional per-note mode override
+      decay: 0.15             # Optional 4-bit stepped volume decay (seconds)
 ```
 
 ### DMC Channel
 
 ```yaml
 dmc:
-  enabled: false
-  volume: 0.5
+  enabled: true
+  volume: 0.8
   samples:
     - time: 0.0
-      sample_id: "kick"
+      sample_id: "kick"       # References key in top-level `samples:`
       duration: 0.2
+      volume: 1.0
 ```
 
 ## Pitch Notation

@@ -2,33 +2,30 @@
 Audio recorder for saving output to WAV files
 """
 
-import numpy as np
-from scipy.io import wavfile
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
-from ..config import SAMPLE_RATE, RECORDING_DIR
+
+import numpy as np
+
+from ..config import RECORDING_DIR, SAMPLE_RATE
+from .wav_io import write_wav
 
 
 class Recorder:
-    """Records audio output to WAV files"""
+    """Records audio output to WAV files."""
 
     def __init__(self, sample_rate: int = SAMPLE_RATE, output_dir: str = RECORDING_DIR):
         self.sample_rate = sample_rate
         self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
 
         self.is_recording = False
-        self.buffer: list = []
+        self.buffer: list[np.ndarray] = []
+        self._sample_count = 0
         self.current_filename: Optional[str] = None
 
     def start(self, filename: Optional[str] = None):
-        """
-        Start recording.
-
-        Args:
-            filename: Optional filename. If None, generates timestamp-based name
-        """
+        """Start recording into the in-memory chunk buffer."""
         if self.is_recording:
             return
 
@@ -38,77 +35,56 @@ class Recorder:
 
         self.current_filename = filename
         self.buffer = []
+        self._sample_count = 0
         self.is_recording = True
 
     def write(self, audio_data: np.ndarray):
-        """
-        Write audio data to recording buffer.
-
-        Args:
-            audio_data: Audio samples to record
-        """
-        if self.is_recording:
+        """Append audio samples while recording."""
+        if self.is_recording and len(audio_data) > 0:
             self.buffer.append(audio_data.copy())
+            self._sample_count += len(audio_data)
 
-    def stop(self) -> Optional[str]:
-        """
-        Stop recording and save to file.
-
-        Returns:
-            Path to saved file, or None if recording wasn't active
-        """
+    def detach_recording(self) -> Optional[tuple[Path, list[np.ndarray]]]:
+        """Stop recording and detach buffered chunks in O(1) for off-lock disk I/O."""
         if not self.is_recording:
             return None
 
         self.is_recording = False
+        chunks = self.buffer
+        filename = self.current_filename
+        self.buffer = []
+        self._sample_count = 0
+        self.current_filename = None
 
-        if not self.buffer:
+        if not chunks or not filename:
             return None
 
-        # Concatenate all buffers
-        full_audio = np.concatenate(self.buffer)
+        return self.output_dir / filename, chunks
 
-        # Convert to int16 for WAV file
-        # Scale from [-1.0, 1.0] to int16 range
-        audio_int16 = np.int16(full_audio * 32767)
+    def save_detached(self, target: Optional[tuple[Path, list[np.ndarray]]]) -> Optional[str]:
+        """Write previously detached chunks to disk (safe to call without audio lock)."""
+        if target is None:
+            return None
+        filepath, chunks = target
+        full_audio = np.concatenate(chunks)
+        return write_wav(filepath, full_audio, self.sample_rate)
 
-        # Save to file
-        filepath = self.output_dir / self.current_filename
-        wavfile.write(str(filepath), self.sample_rate, audio_int16)
-
-        self.buffer = []
-        return str(filepath)
+    def stop(self) -> Optional[str]:
+        """Stop recording and save to a clipped 16-bit PCM WAV file."""
+        return self.save_detached(self.detach_recording())
 
     def cancel(self):
-        """Cancel recording without saving"""
+        """Cancel recording without saving."""
         self.is_recording = False
         self.buffer = []
+        self._sample_count = 0
         self.current_filename = None
 
     def get_duration(self) -> float:
-        """
-        Get current recording duration in seconds.
-
-        Returns:
-            Duration in seconds
-        """
-        if not self.buffer:
-            return 0.0
-
-        total_samples = sum(len(buf) for buf in self.buffer)
-        return total_samples / self.sample_rate
+        """Get current recording duration in seconds."""
+        return self._sample_count / self.sample_rate
 
     def get_buffer_size_mb(self) -> float:
-        """
-        Get current buffer size in MB.
-
-        Returns:
-            Buffer size in megabytes
-        """
-        if not self.buffer:
-            return 0.0
-
-        total_samples = sum(len(buf) for buf in self.buffer)
-        # float32 = 4 bytes per sample
-        bytes_size = total_samples * 4
+        """Get current buffer size in megabytes."""
+        bytes_size = self._sample_count * 4
         return bytes_size / (1024 * 1024)

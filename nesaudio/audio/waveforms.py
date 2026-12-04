@@ -10,6 +10,8 @@ representing the normalized DAC waveform; the channels multiply that shape by a
 4-bit (0..15) level before the non-linear mixer combines them.
 """
 
+from typing import Optional, Sequence
+
 import numpy as np
 
 from .apu import (
@@ -20,14 +22,14 @@ from .apu import (
 )
 
 
-def generate_pulse(frequency: float, duration: float, sample_rate: int,
-                   duty_cycle: float = 0.5, phase: float = 0.0) -> tuple[np.ndarray, float]:
-    """
-    Generate a band-limited pulse (square) wave.
+def generate_pulse_block(num_samples: int, frequency: float, sample_rate: int,
+                         duty_cycle: float = 0.5,
+                         phase: float = 0.0) -> tuple[np.ndarray, float]:
+    """Generate ``num_samples`` of a band-limited pulse (square) wave.
 
     Args:
+        num_samples: Exact number of samples to produce.
         frequency: Frequency in Hz.
-        duration: Duration in seconds.
         sample_rate: Sample rate in Hz.
         duty_cycle: Duty cycle (NES supports 0.125, 0.25, 0.5, 0.75).
         phase: Starting phase in normalized cycles (0.0..1.0).
@@ -35,20 +37,20 @@ def generate_pulse(frequency: float, duration: float, sample_rate: int,
     Returns:
         Tuple of (unipolar [0, 1] waveform, ending phase in cycles).
     """
-    num_samples = int(round(duration * sample_rate))
     if num_samples <= 0:
         return np.zeros(0, dtype=np.float32), phase
-    if frequency <= 0:
+    if frequency <= 0 or frequency >= sample_rate * 0.5:
         return np.zeros(num_samples, dtype=np.float32), phase
 
     dt = frequency / sample_rate
-    idx = np.arange(num_samples)
+    idx = np.arange(num_samples, dtype=np.float64)
     ph = (phase + dt * idx) % 1.0
 
     # Canonical bipolar square with PolyBLEP corrections at both edges.
     wave = np.where(ph < duty_cycle, 1.0, -1.0)
-    wave += polyblep(ph, dt)
-    wave -= polyblep((ph - duty_cycle) % 1.0, dt)
+    blep_dt = min(dt, duty_cycle, 1.0 - duty_cycle)
+    wave += polyblep(ph, blep_dt)
+    wave -= polyblep((ph - duty_cycle) % 1.0, blep_dt)
 
     # Convert to a unipolar DAC shape in [0, 1].
     output = np.clip((wave + 1.0) * 0.5, 0.0, 1.0).astype(np.float32)
@@ -57,28 +59,23 @@ def generate_pulse(frequency: float, duration: float, sample_rate: int,
     return output, final_phase
 
 
-def generate_triangle(frequency: float, duration: float, sample_rate: int,
-                      phase: float = 0.0) -> tuple[np.ndarray, float]:
-    """
-    Generate the NES 16-level / 32-step triangle staircase.
-
-    Args:
-        frequency: Frequency in Hz.
-        duration: Duration in seconds.
-        sample_rate: Sample rate in Hz.
-        phase: Starting phase in normalized cycles (0.0..1.0).
-
-    Returns:
-        Tuple of (unipolar [0, 1] waveform, ending phase in cycles).
-    """
+def generate_pulse(frequency: float, duration: float, sample_rate: int,
+                   duty_cycle: float = 0.5, phase: float = 0.0) -> tuple[np.ndarray, float]:
+    """Generate a band-limited pulse (square) wave for ``duration`` seconds."""
     num_samples = int(round(duration * sample_rate))
+    return generate_pulse_block(num_samples, frequency, sample_rate, duty_cycle, phase)
+
+
+def generate_triangle_block(num_samples: int, frequency: float, sample_rate: int,
+                            phase: float = 0.0) -> tuple[np.ndarray, float]:
+    """Generate ``num_samples`` of the NES 16-level / 32-step triangle staircase."""
     if num_samples <= 0:
         return np.zeros(0, dtype=np.float32), phase
     if frequency <= 0:
         return np.zeros(num_samples, dtype=np.float32), phase
 
     dt = frequency / sample_rate
-    idx = np.arange(num_samples)
+    idx = np.arange(num_samples, dtype=np.float64)
     ph = (phase + dt * idx) % 1.0
 
     step = np.floor(ph * 32.0).astype(np.int64) % 32
@@ -88,13 +85,22 @@ def generate_triangle(frequency: float, duration: float, sample_rate: int,
     return output, final_phase
 
 
+def generate_triangle(frequency: float, duration: float, sample_rate: int,
+                      phase: float = 0.0) -> tuple[np.ndarray, float]:
+    """Generate the NES 16-level / 32-step triangle staircase for ``duration`` seconds."""
+    num_samples = int(round(duration * sample_rate))
+    return generate_triangle_block(num_samples, frequency, sample_rate, phase)
+
+
 def generate_noise_block(num_samples: int, sample_rate: int, period: int = 8,
                          mode: str = "random", lfsr: int = 1,
-                         accumulator: float = 0.0) -> tuple[np.ndarray, int, float]:
+                         accumulator: float = 0.0,
+                         cpu_clock: float = CPU_CLOCK_NTSC,
+                         period_table: Optional[Sequence[int]] = None) -> tuple[np.ndarray, int, float]:
     """
     Generate a block of LFSR noise, clocked at the authentic NES rate.
 
-    The 15-bit shift register is clocked once every ``NOISE_PERIOD_TABLE[period]``
+    The 15-bit shift register is clocked once every ``period_table[period]``
     CPU cycles; ``accumulator`` carries the fractional sample position between
     calls so the noise stays phase-continuous across buffer boundaries.
 
@@ -105,6 +111,8 @@ def generate_noise_block(num_samples: int, sample_rate: int, period: int = 8,
         mode: "random" (long 32767-step sequence) or "periodic" (short/tonal).
         lfsr: Current 15-bit LFSR state.
         accumulator: Fractional sample carry from the previous call.
+        cpu_clock: NES CPU clock in Hz (defaults to NTSC).
+        period_table: Optional 16-entry noise period table (defaults to NTSC).
 
     Returns:
         Tuple of (unipolar [0, 1] waveform, new LFSR state, new accumulator).
@@ -117,8 +125,9 @@ def generate_noise_block(num_samples: int, sample_rate: int, period: int = 8,
     if lfsr == 0:
         lfsr = 1
 
-    period_cpu = NOISE_PERIOD_TABLE[period % 16]
-    samples_per_clock = sample_rate * period_cpu / CPU_CLOCK_NTSC
+    table = period_table if period_table is not None else NOISE_PERIOD_TABLE
+    period_cpu = table[period % 16]
+    samples_per_clock = sample_rate * period_cpu / cpu_clock
 
     i = 0
     acc = accumulator

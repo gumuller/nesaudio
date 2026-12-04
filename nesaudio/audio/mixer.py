@@ -20,8 +20,25 @@ _CHANNEL_ORDER = ("pulse1", "pulse2", "triangle", "noise", "dmc")
 
 # Linear make-up gain applied after the (low-level, DC-removed) non-linear mix
 # so a typical multi-channel song reaches a healthy listening level.  Applied
-# before master volume and the final clip, it preserves channel balance.
+# before master volume and soft-limiting, it preserves channel balance.
 _MAKEUP_GAIN = 4.0
+
+# Soft-limiter knee: signals at or below this magnitude pass transparently;
+# louder peaks saturate smoothly toward 1.0 instead of hard-clipping.
+_LIMITER_THRESHOLD = 0.85
+
+
+def _soft_limit(x: np.ndarray, threshold: float = _LIMITER_THRESHOLD) -> np.ndarray:
+    """Transparent below ``threshold``; smooth tanh compression into [-1, 1] above."""
+    headroom = 1.0 - threshold
+    abs_x = np.abs(x)
+    over = abs_x > threshold
+    if not np.any(over):
+        return x
+    y = x.copy()
+    excess = (abs_x[over] - threshold) / headroom
+    y[over] = np.sign(x[over]) * (threshold + headroom * np.tanh(excess))
+    return y
 
 
 def _one_pole_highpass(cutoff: float, sample_rate: int):
@@ -44,10 +61,12 @@ def _one_pole_lowpass(cutoff: float, sample_rate: int):
 class Mixer:
     """Mixes the NES channels into a single filtered mono output."""
 
-    def __init__(self, master_volume: float = 0.7, sample_rate: int = SAMPLE_RATE):
+    def __init__(self, master_volume: float = 0.7, sample_rate: int = SAMPLE_RATE,
+                 soft_limit: bool = True):
         self.master_volume = float(np.clip(master_volume, 0.0, 1.0))
         self.sample_rate = sample_rate
-        self.channel_volumes = {}
+        self.soft_limit = soft_limit
+        self.channel_volumes: dict[str, float] = {}
 
         # Approximate NES analog output filters (NESdev "APU Mixer").
         self._filters = [
@@ -102,6 +121,8 @@ class Mixer:
 
         mixed = self._apply_filters(mixed)
         mixed = mixed * (_MAKEUP_GAIN * self.master_volume)
+        if self.soft_limit:
+            mixed = _soft_limit(mixed)
         np.clip(mixed, -1.0, 1.0, out=mixed)
         return mixed.astype(np.float32)
 

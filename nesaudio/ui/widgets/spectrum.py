@@ -6,11 +6,13 @@ from textual.widget import Widget
 from rich.text import Text
 import numpy as np
 
+from ...config import SPECTRUM_BINS
+
 
 class SpectrumWidget(Widget):
     """Visual spectrum analyzer display with color, decay, and peak hold"""
 
-    def __init__(self, bins: int = 32, **kwargs):
+    def __init__(self, bins: int = SPECTRUM_BINS, **kwargs):
         super().__init__(**kwargs)
         self.bins = bins
         self.spectrum_data = np.zeros(bins)
@@ -18,6 +20,13 @@ class SpectrumWidget(Widget):
         self.peak_data = np.zeros(bins)       # peak hold indicators
         self.decay_rate = 0.12                # bar fall speed per frame
         self.peak_decay_rate = 0.02           # peak fall speed per frame
+        self._styles = (
+            "grey37", "dark_green", "green", "yellow", "red", "bright_red bold"
+        )
+
+    def set_theme_styles(self, styles: tuple[str, str, str, str, str, str]) -> None:
+        self._styles = styles
+        self.refresh()
 
     def update_spectrum(self, data: np.ndarray):
         """Update spectrum data with decay and peak hold"""
@@ -31,20 +40,20 @@ class SpectrumWidget(Widget):
 
         self.refresh()
 
-    @staticmethod
-    def _bar_style(value: float) -> str:
-        """Color gradient: green (low) -> yellow (mid) -> red (high)"""
+    def _bar_style(self, value: float) -> str:
+        """Color gradient mapped to the active retro theme."""
+        s = self._styles
         if value > 0.85:
-            return "bright_red bold"
+            return s[5]
         elif value > 0.7:
-            return "red"
+            return s[4]
         elif value > 0.55:
-            return "yellow"
+            return s[3]
         elif value > 0.35:
-            return "green"
+            return s[2]
         elif value > 0.15:
-            return "dark_green"
-        return "grey37"
+            return s[1]
+        return s[0]
 
     def render(self) -> Text:
         """Render the spectrum analyzer scaled to widget dimensions"""

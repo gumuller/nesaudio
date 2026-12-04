@@ -7,7 +7,7 @@ name = "nesaudio"
 version = "1.0.0"
 description = "NES-style terminal audio application with live sound generation and music playback"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Gustavo Muller" }]
 classifiers = [
@@ -15,9 +15,10 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Topic :: Multimedia :: Sound/Audio :: Sound Synthesis",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
     "numpy>=1.24.0",
@@ -29,13 +30,46 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.6.0",
+    "mypy>=1.10.0",
+    "types-PyYAML>=6.0",
+]
 
 [project.scripts]
 nesaudio = "nesaudio.__main__:main"
 
-[tool.setuptools.packages.find]
-include = ["nesaudio*"]
+[tool.setuptools]
+packages = [
+    "nesaudio",
+    "nesaudio.audio",
+    "nesaudio.music",
+    "nesaudio.presets",
+    "nesaudio.ui",
+    "nesaudio.ui.screens",
+    "nesaudio.ui.widgets",
+    "nesaudio._bundled_music",
+]
+
+[tool.setuptools.package-dir]
+"nesaudio._bundled_music" = "music"
+
+[tool.setuptools.package-data]
+"nesaudio._bundled_music" = ["*.nau"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = true

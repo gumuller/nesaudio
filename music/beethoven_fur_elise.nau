@@ -1,0 +1,279 @@
+# Ludwig van Beethoven - Bagatelle No. 25 in A minor ('Fur Elise'), WoO 59 (1810)
+# Complete A-A-B-A form with arpeggiated accompaniment (Public Domain).
+
+title: "Fur Elise (WoO 59)"
+composer: "Ludwig van Beethoven"
+tempo: 72
+time_signature: "3/8"
+
+channels:
+  pulse1:
+    enabled: true
+    duty_cycle: 0.5
+    volume: 0.8
+    notes:
+      - {beat: 0, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 0.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 0.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 0.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 1, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 1.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 1.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 1.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 2, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 2.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 3, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 3.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 3.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 4.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 4.5, pitch: "G#4", beats: 0.23, decay: 0.55}
+      - {beat: 4.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 5, pitch: "C5", beats: 0.48, decay: 0.55}
+      - {beat: 5.75, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 6, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 6.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 6.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 6.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 7, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 7.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 7.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 7.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 8, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 8.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 9, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 9.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 9.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 10.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 10.5, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 10.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 11, pitch: "A4", beats: 0.98, decay: 0.55}
+      - {beat: 12, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 12.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 12.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 12.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 13, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 13.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 13.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 13.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 14, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 14.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 15, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 15.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 15.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 16.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 16.5, pitch: "G#4", beats: 0.23, decay: 0.55}
+      - {beat: 16.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 17, pitch: "C5", beats: 0.48, decay: 0.55}
+      - {beat: 17.75, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 18, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 18.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 18.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 18.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 19, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 19.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 19.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 19.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 20, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 20.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 21, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 21.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 21.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 22.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 22.5, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 22.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 23, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 23.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 24, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 24.25, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 24.5, pitch: "E5", beats: 0.73, decay: 0.55}
+      - {beat: 25.25, pitch: "G4", beats: 0.23, decay: 0.55}
+      - {beat: 25.5, pitch: "F5", beats: 0.23, decay: 0.55}
+      - {beat: 25.75, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 26, pitch: "D5", beats: 0.73, decay: 0.55}
+      - {beat: 26.75, pitch: "F4", beats: 0.23, decay: 0.55}
+      - {beat: 27, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 27.25, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 27.5, pitch: "C5", beats: 0.73, decay: 0.55}
+      - {beat: 28.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 28.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 28.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 29, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 29.75, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 30, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 30.25, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 30.5, pitch: "E6", beats: 0.23, decay: 0.55}
+      - {beat: 30.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 31, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 31.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 31.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 31.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 32, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 32.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 32.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 32.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 33, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 33.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 34, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 34.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 34.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 35.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 35.5, pitch: "G#4", beats: 0.23, decay: 0.55}
+      - {beat: 35.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 36, pitch: "C5", beats: 0.48, decay: 0.55}
+      - {beat: 36.75, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 37, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 37.25, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 37.5, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 37.75, pitch: "D#5", beats: 0.23, decay: 0.55}
+      - {beat: 38, pitch: "E5", beats: 0.23, decay: 0.55}
+      - {beat: 38.25, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 38.5, pitch: "D5", beats: 0.23, decay: 0.55}
+      - {beat: 38.75, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 39, pitch: "A4", beats: 0.48, decay: 0.55}
+      - {beat: 39.75, pitch: "C4", beats: 0.23, decay: 0.55}
+      - {beat: 40, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 40.25, pitch: "A4", beats: 0.23, decay: 0.55}
+      - {beat: 40.5, pitch: "B4", beats: 0.48, decay: 0.55}
+      - {beat: 41.25, pitch: "E4", beats: 0.23, decay: 0.55}
+      - {beat: 41.5, pitch: "C5", beats: 0.23, decay: 0.55}
+      - {beat: 41.75, pitch: "B4", beats: 0.23, decay: 0.55}
+      - {beat: 42, pitch: "A4", beats: 1.48, decay: 0.55}
+
+  pulse2:
+    enabled: true
+    duty_cycle: 0.25
+    volume: 0.45
+    notes:
+      - {beat: 2, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 2.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 2.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 3.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 3.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 4, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 5, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 5.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 5.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 8, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 8.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 8.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 9.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 9.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 10, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 11, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 11.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 11.5, pitch: "A3", beats: 0.48, volume: 0.35, decay: 0.45}
+      - {beat: 14, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 14.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 14.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 15.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 15.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 16, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 17, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 17.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 17.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 20, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 20.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 20.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 21.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 21.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 22, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 23, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 23.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 23.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 24.5, pitch: "C3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 24.75, pitch: "G3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 25, pitch: "C4", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 26, pitch: "G2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 26.25, pitch: "G3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 26.5, pitch: "B3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 27.5, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 27.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 28, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 29, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 29.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 29.5, pitch: "E4", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 33, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 33.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 33.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 34.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 34.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 35, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 36, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 36.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 36.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 39, pitch: "A2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 39.25, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 39.5, pitch: "A3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 40.5, pitch: "E2", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 40.75, pitch: "E3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 41, pitch: "G#3", beats: 0.23, volume: 0.35, decay: 0.45}
+      - {beat: 42, pitch: "A2", beats: 1.48, volume: 0.35, decay: 0.45}
+
+  triangle:
+    enabled: true
+    volume: 0.72
+    notes:
+      - {beat: 2, pitch: "A2", beats: 0.23}
+      - {beat: 2.25, pitch: "E3", beats: 0.23}
+      - {beat: 2.5, pitch: "A3", beats: 0.23}
+      - {beat: 3.5, pitch: "E2", beats: 0.23}
+      - {beat: 3.75, pitch: "E3", beats: 0.23}
+      - {beat: 4, pitch: "G#3", beats: 0.23}
+      - {beat: 5, pitch: "A2", beats: 0.23}
+      - {beat: 5.25, pitch: "E3", beats: 0.23}
+      - {beat: 5.5, pitch: "A3", beats: 0.23}
+      - {beat: 8, pitch: "A2", beats: 0.23}
+      - {beat: 8.25, pitch: "E3", beats: 0.23}
+      - {beat: 8.5, pitch: "A3", beats: 0.23}
+      - {beat: 9.5, pitch: "E2", beats: 0.23}
+      - {beat: 9.75, pitch: "E3", beats: 0.23}
+      - {beat: 10, pitch: "G#3", beats: 0.23}
+      - {beat: 11, pitch: "A2", beats: 0.23}
+      - {beat: 11.25, pitch: "E3", beats: 0.23}
+      - {beat: 11.5, pitch: "A3", beats: 0.48}
+      - {beat: 14, pitch: "A2", beats: 0.23}
+      - {beat: 14.25, pitch: "E3", beats: 0.23}
+      - {beat: 14.5, pitch: "A3", beats: 0.23}
+      - {beat: 15.5, pitch: "E2", beats: 0.23}
+      - {beat: 15.75, pitch: "E3", beats: 0.23}
+      - {beat: 16, pitch: "G#3", beats: 0.23}
+      - {beat: 17, pitch: "A2", beats: 0.23}
+      - {beat: 17.25, pitch: "E3", beats: 0.23}
+      - {beat: 17.5, pitch: "A3", beats: 0.23}
+      - {beat: 20, pitch: "A2", beats: 0.23}
+      - {beat: 20.25, pitch: "E3", beats: 0.23}
+      - {beat: 20.5, pitch: "A3", beats: 0.23}
+      - {beat: 21.5, pitch: "E2", beats: 0.23}
+      - {beat: 21.75, pitch: "E3", beats: 0.23}
+      - {beat: 22, pitch: "G#3", beats: 0.23}
+      - {beat: 23, pitch: "A2", beats: 0.23}
+      - {beat: 23.25, pitch: "E3", beats: 0.23}
+      - {beat: 23.5, pitch: "A3", beats: 0.23}
+      - {beat: 24.5, pitch: "C3", beats: 0.23}
+      - {beat: 24.75, pitch: "G3", beats: 0.23}
+      - {beat: 25, pitch: "C4", beats: 0.23}
+      - {beat: 26, pitch: "G2", beats: 0.23}
+      - {beat: 26.25, pitch: "G3", beats: 0.23}
+      - {beat: 26.5, pitch: "B3", beats: 0.23}
+      - {beat: 27.5, pitch: "A2", beats: 0.23}
+      - {beat: 27.75, pitch: "E3", beats: 0.23}
+      - {beat: 28, pitch: "A3", beats: 0.23}
+      - {beat: 29, pitch: "E2", beats: 0.23}
+      - {beat: 29.25, pitch: "E3", beats: 0.23}
+      - {beat: 29.5, pitch: "E4", beats: 0.23}
+      - {beat: 33, pitch: "A2", beats: 0.23}
+      - {beat: 33.25, pitch: "E3", beats: 0.23}
+      - {beat: 33.5, pitch: "A3", beats: 0.23}
+      - {beat: 34.5, pitch: "E2", beats: 0.23}
+      - {beat: 34.75, pitch: "E3", beats: 0.23}
+      - {beat: 35, pitch: "G#3", beats: 0.23}
+      - {beat: 36, pitch: "A2", beats: 0.23}
+      - {beat: 36.25, pitch: "E3", beats: 0.23}
+      - {beat: 36.5, pitch: "A3", beats: 0.23}
+      - {beat: 39, pitch: "A2", beats: 0.23}
+      - {beat: 39.25, pitch: "E3", beats: 0.23}
+      - {beat: 39.5, pitch: "A3", beats: 0.23}
+      - {beat: 40.5, pitch: "E2", beats: 0.23}
+      - {beat: 40.75, pitch: "E3", beats: 0.23}
+      - {beat: 41, pitch: "G#3", beats: 0.23}
+      - {beat: 42, pitch: "A2", beats: 1.48}

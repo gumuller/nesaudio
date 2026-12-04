@@ -1,181 +1,159 @@
 """
-Preset NES sound effects
+Preset NES sound effects driven by the sample-accurate audio engine SFX scheduler.
+
+No background threads or wall-clock ``time.sleep`` loops are spawned: every
+effect schedules deterministic :class:`~nesaudio.audio.scheduler.SFXStep`
+events directly inside the audio callback (using the hardware sweep unit and
+stepped decay envelopes) and automatically restores each channel's user
+settings once complete.
 """
 
-from typing import Callable
+import logging
+from typing import Callable, List, Optional
+
+from ..audio.scheduler import SFXStep
+
+logger = logging.getLogger(__name__)
 
 
 class SoundEffect:
-    """Represents a sound effect that can be triggered"""
+    """Represents a sound effect that can be triggered."""
 
     def __init__(self, name: str, trigger_func: Callable):
         self.name = name
         self.trigger_func = trigger_func
 
     def trigger(self, audio_engine):
-        """Trigger the sound effect on the audio engine"""
+        """Trigger the sound effect on the audio engine."""
         self.trigger_func(audio_engine)
 
 
 def jump_effect(audio_engine):
-    """Classic jump sound - quick rising tone on pulse channel"""
-    pulse = audio_engine.channels.pulse1
-
-    # Save current state
-    original_duty = pulse.duty_cycle
-    original_vol = pulse.volume
-
-    # Configure for jump sound
-    pulse.set_duty_cycle(0.125)  # Thin sound
-    pulse.set_volume(0.6)
-
-    # Rising frequency sweep (simulated with quick frequency change)
-    # In a real implementation, you might want to use a sweep unit
-    pulse.set_frequency(200)  # Start low
-
-    # Note: For a proper sweep, you'd need to implement it in the engine
-    # This is a simplified version
-    import threading
-
-    def sweep():
-        import time
-        for freq in range(200, 800, 50):
-            pulse.set_frequency(freq)
-            time.sleep(0.01)
-        pulse.note_off()
-        pulse.set_duty_cycle(original_duty)
-        pulse.set_volume(original_vol)
-
-    threading.Thread(target=sweep, daemon=True).start()
+    """Classic jump sound — rising tone using the authentic 2A03 pulse sweep unit."""
+    steps: List[SFXStep] = [
+        SFXStep(
+            time_offset=0.0,
+            channel="pulse1",
+            kind="note_on",
+            frequency=220.0,
+            volume=0.65,
+            duty_cycle=0.125,
+            decay=0.18,
+        ),
+        SFXStep(
+            time_offset=0.0,
+            channel="pulse1",
+            kind="sfx_sweep",
+            sweep_period=0,
+            sweep_negate=True,  # decreasing timer -> rising pitch
+            sweep_shift=4,
+        ),
+        SFXStep(time_offset=0.16, channel="pulse1", kind="note_off"),
+    ]
+    audio_engine.trigger_sfx(steps)
 
 
 def coin_effect(audio_engine):
-    """Coin pickup sound - dual-tone arpeggio"""
-    pulse = audio_engine.channels.pulse1
-
-    original_duty = pulse.duty_cycle
-    original_vol = pulse.volume
-
-    pulse.set_duty_cycle(0.5)
-    pulse.set_volume(0.7)
-
-    import threading
-
-    def arpeggio():
-        import time
-        # B5 -> E6 arpeggio
-        frequencies = [987.77, 1318.51]  # B5, E6
-        for _ in range(2):
-            for freq in frequencies:
-                pulse.set_frequency(freq)
-                time.sleep(0.05)
-
-        pulse.note_off()
-        pulse.set_duty_cycle(original_duty)
-        pulse.set_volume(original_vol)
-
-    threading.Thread(target=arpeggio, daemon=True).start()
+    """Coin pickup sound — crisp B5 -> E6 dual-tone chime with decay."""
+    steps: List[SFXStep] = [
+        SFXStep(
+            time_offset=0.0,
+            channel="pulse1",
+            kind="note_on",
+            frequency=987.77,  # B5
+            volume=0.75,
+            duty_cycle=0.5,
+        ),
+        SFXStep(
+            time_offset=0.08,
+            channel="pulse1",
+            kind="note_on",
+            frequency=1318.51,  # E6
+            volume=0.75,
+            duty_cycle=0.5,
+            decay=0.35,
+        ),
+        SFXStep(time_offset=0.38, channel="pulse1", kind="note_off"),
+    ]
+    audio_engine.trigger_sfx(steps)
 
 
 def powerup_effect(audio_engine):
-    """Power-up sound - ascending scale"""
-    pulse = audio_engine.channels.pulse1
-
-    original_duty = pulse.duty_cycle
-    original_vol = pulse.volume
-
-    pulse.set_duty_cycle(0.25)
-    pulse.set_volume(0.8)
-
-    import threading
-
-    def scale():
-        import time
-        # Ascending major scale
-        frequencies = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25]  # C4-C5
-        for freq in frequencies:
-            pulse.set_frequency(freq)
-            time.sleep(0.08)
-
-        pulse.note_off()
-        pulse.set_duty_cycle(original_duty)
-        pulse.set_volume(original_vol)
-
-    threading.Thread(target=scale, daemon=True).start()
+    """Power-up sound — fast ascending major arpeggio."""
+    frequencies = [261.63, 329.63, 392.00, 329.63, 392.00, 523.25, 392.00, 523.25, 659.25]
+    step_dur = 0.055
+    steps: List[SFXStep] = [
+        SFXStep(
+            time_offset=i * step_dur,
+            channel="pulse1",
+            kind="note_on",
+            frequency=freq,
+            volume=0.8,
+            duty_cycle=0.25,
+        )
+        for i, freq in enumerate(frequencies)
+    ]
+    steps.append(
+        SFXStep(time_offset=len(frequencies) * step_dur, channel="pulse1", kind="note_off")
+    )
+    audio_engine.trigger_sfx(steps)
 
 
 def shoot_effect(audio_engine):
-    """Shoot sound - short noise burst"""
-    noise = audio_engine.channels.noise
-
-    original_vol = noise.volume
-    original_mode = noise.mode
-
-    noise.set_volume(0.5)
-    noise.set_mode("random")
-    noise.set_period(2)  # Higher pitch
-    noise.trigger(duration=0.08)
-
-    # Reset after a delay
-    import threading
-
-    def reset():
-        import time
-        time.sleep(0.1)
-        noise.set_volume(original_vol)
-        noise.set_mode(original_mode)
-
-    threading.Thread(target=reset, daemon=True).start()
+    """Shoot sound — crisp decaying high-pitched noise burst."""
+    steps: List[SFXStep] = [
+        SFXStep(
+            time_offset=0.0,
+            channel="noise",
+            kind="noise_on",
+            volume=0.6,
+            mode="random",
+            period=2,
+            duration=0.09,
+            decay=0.09,
+        ),
+    ]
+    audio_engine.trigger_sfx(steps)
 
 
 def hit_effect(audio_engine):
-    """Hit/damage sound - short noise impact"""
-    noise = audio_engine.channels.noise
-
-    original_vol = noise.volume
-    original_mode = noise.mode
-
-    noise.set_volume(0.7)
-    noise.set_mode("periodic")  # Tonal noise
-    noise.set_period(10)  # Lower pitch for impact
-    noise.trigger(duration=0.15)
-
-    import threading
-
-    def reset():
-        import time
-        time.sleep(0.2)
-        noise.set_volume(original_vol)
-        noise.set_mode(original_mode)
-
-    threading.Thread(target=reset, daemon=True).start()
+    """Hit/damage sound — tonal periodic noise impact with decay."""
+    steps: List[SFXStep] = [
+        SFXStep(
+            time_offset=0.0,
+            channel="noise",
+            kind="noise_on",
+            volume=0.75,
+            mode="periodic",
+            period=10,
+            duration=0.16,
+            decay=0.16,
+        ),
+    ]
+    audio_engine.trigger_sfx(steps)
 
 
 def explosion_effect(audio_engine):
-    """Explosion sound - descending noise sweep"""
-    noise = audio_engine.channels.noise
-
-    original_vol = noise.volume
-    original_mode = noise.mode
-
-    noise.set_volume(0.8)
-    noise.set_mode("random")
-
-    import threading
-
-    def sweep():
-        import time
-        # Descending period (pitch goes down)
-        for period in range(1, 15):
-            noise.set_period(period)
-            noise.trigger(duration=0.04)
-            time.sleep(0.03)
-
-        noise.note_off()
-        noise.set_volume(original_vol)
-        noise.set_mode(original_mode)
-
-    threading.Thread(target=sweep, daemon=True).start()
+    """Explosion sound — descending noise period sweep with decaying rumble."""
+    steps: List[SFXStep] = []
+    step_dur = 0.03
+    for i, period in enumerate(range(2, 16)):
+        vol = max(0.15, 0.85 * (1.0 - i / 16.0))
+        steps.append(
+            SFXStep(
+                time_offset=i * step_dur,
+                channel="noise",
+                kind="noise_on",
+                volume=vol,
+                mode="random",
+                period=period,
+                duration=step_dur + 0.01,
+            )
+        )
+    steps.append(
+        SFXStep(time_offset=14 * step_dur + 0.02, channel="noise", kind="note_off")
+    )
+    audio_engine.trigger_sfx(steps)
 
 
 # Registry of all sound effects
@@ -190,29 +168,33 @@ EFFECTS = {
 
 
 class PresetManager:
-    """Manages preset sound effects"""
+    """Manages preset sound effects."""
 
     def __init__(self, audio_engine):
         self.audio_engine = audio_engine
         self.effects = EFFECTS
 
-    def trigger(self, effect_name: str):
+    def trigger(self, effect_name: str) -> bool:
         """
         Trigger a sound effect by name.
 
         Args:
             effect_name: Name of the effect (e.g., 'jump', 'coin')
+
+        Returns:
+            True if triggered, False if unknown.
         """
-        effect_name = effect_name.lower()
-        if effect_name in self.effects:
-            self.effects[effect_name].trigger(self.audio_engine)
-        else:
-            print(f"Unknown effect: {effect_name}")
+        key = effect_name.lower()
+        if key in self.effects:
+            self.effects[key].trigger(self.audio_engine)
+            return True
+        logger.warning("Unknown sound effect: %s", effect_name)
+        return False
 
     def get_effect_names(self) -> list[str]:
-        """Get list of available effect names"""
+        """Get list of available effect names."""
         return list(self.effects.keys())
 
-    def get_effect(self, name: str) -> SoundEffect:
-        """Get a sound effect by name"""
+    def get_effect(self, name: str) -> Optional[SoundEffect]:
+        """Get a sound effect by name."""
         return self.effects.get(name.lower())
