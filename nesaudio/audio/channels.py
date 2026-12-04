@@ -12,6 +12,7 @@ removes the clicks the old on/off gate produced.
 from typing import Dict, Optional
 
 import numpy as np
+from numpy.typing import NDArray
 
 from . import apu
 from .waveforms import (
@@ -579,7 +580,7 @@ class DMCChannel(BaseChannel):
             return np.zeros(max(0, num_samples), dtype=np.float32)
 
         sample_len = len(self.sample_data)
-        dac = np.zeros(num_samples, dtype=np.float32)
+        dac: NDArray[np.float32] = np.zeros(num_samples, dtype=np.float32)
         scale = 127.0 * self.volume
 
         if self.loop:

@@ -4,10 +4,9 @@ Main audio engine with sounddevice integration
 
 import logging
 import threading
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 import numpy as np
-import sounddevice as sd
 
 from ..config import BUFFER_SIZE, SAMPLE_RATE
 from .channels import ChannelManager
@@ -15,6 +14,10 @@ from .mixer import Mixer
 from .recorder import Recorder
 from .scheduler import EventScheduler, SFXScheduler, SFXStep
 from .spectrum import SpectrumAnalyzer
+
+if TYPE_CHECKING:
+    from sounddevice import OutputStream
+
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +63,7 @@ class AudioEngine:
         self._arp_step_samples: float = sample_rate / 60.0
 
         # Audio stream
-        self.stream: Optional[sd.OutputStream] = None
+        self.stream: Optional[OutputStream] = None
         self.is_running = False
 
         # Thread safety
@@ -72,7 +75,10 @@ class AudioEngine:
             return
 
         try:
-            self.stream = sd.OutputStream(
+            # Importing sounddevice initializes PortAudio; offline paths do not need it.
+            from sounddevice import OutputStream
+
+            self.stream = OutputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.buffer_size,
                 channels=1,  # Mono

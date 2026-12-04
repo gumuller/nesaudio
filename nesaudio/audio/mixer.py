@@ -9,6 +9,7 @@ two high-pass filters (90 Hz and 440 Hz) that remove the DAC's DC offset and a
 """
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy import signal
 from typing import List, Optional
 
@@ -105,14 +106,16 @@ class Mixer:
         names = channel_names or list(_CHANNEL_ORDER[:len(channel_outputs)])
         max_len = max(len(arr) for arr in channel_outputs)
 
-        levels = {name: np.zeros(max_len, dtype=np.float32) for name in _CHANNEL_ORDER}
+        levels: dict[str, NDArray[np.float32]] = {
+            name: np.zeros(max_len, dtype=np.float32) for name in _CHANNEL_ORDER
+        }
         for output, name in zip(channel_outputs, names):
             arr = np.asarray(output, dtype=np.float32)
             if len(arr) < max_len:
                 arr = np.pad(arr, (0, max_len - len(arr)))
             trim = self.channel_volumes.get(name, 1.0)
             if name in levels:
-                levels[name] = arr * trim
+                levels[name] = np.asarray(arr * trim, dtype=np.float32)
 
         mixed = apu.mix_levels(
             levels["pulse1"], levels["pulse2"], levels["triangle"],
