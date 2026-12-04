@@ -3,6 +3,7 @@ Real-time spectrum analyzer using FFT
 """
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy import signal
 from ..config import SPECTRUM_FFT_SIZE, SPECTRUM_BINS, SAMPLE_RATE
 
@@ -15,7 +16,7 @@ class SpectrumAnalyzer:
         self.fft_size = fft_size
         self._rfft_size = fft_size // 2 + 1
         self.buffer = np.zeros(fft_size, dtype=np.float32)
-        self.spectrum = np.zeros(self._rfft_size, dtype=np.float32)
+        self.spectrum: NDArray[np.float32] = np.zeros(self._rfft_size, dtype=np.float32)
         self.smoothed_spectrum = np.zeros(self._rfft_size, dtype=np.float32)
         self.smoothing_factor = 0.7  # Smoothing for visual appeal
 
@@ -95,7 +96,7 @@ class SpectrumAnalyzer:
         """
         spectrum_data = self.smoothed_spectrum if use_smoothed else self.spectrum
         ranges = self._get_bin_ranges(num_bins)
-        binned = np.zeros(num_bins, dtype=np.float32)
+        binned: NDArray[np.float32] = np.zeros(num_bins, dtype=np.float32)
 
         for i, (start, end) in enumerate(ranges):
             binned[i] = float(np.max(spectrum_data[start:end]))

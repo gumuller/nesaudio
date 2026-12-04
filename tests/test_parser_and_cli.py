@@ -2,6 +2,8 @@
 Tests for NAUParser validation, music library discovery, and unified CLI subcommands.
 """
 
+import subprocess
+import sys
 import wave
 
 import pytest
@@ -98,3 +100,23 @@ def test_cli_list_validate_and_render(tmp_path, capsys):
     bad = tmp_path / "broken.nau"
     bad.write_text("tempo: -5\n", encoding="utf-8")
     assert cli_main(["validate", str(bad)]) == 1
+
+
+def test_cli_renders_without_loading_audio_backend(tmp_path):
+    wav_out = tmp_path / "offline.wav"
+    # Run in a fresh interpreter so an earlier import cannot hide a dependency.
+    script = (
+        "import runpy, sys; "
+        "sys.modules['sounddevice'] = None; "
+        "sys.argv[0] = 'nesaudio'; "
+        "runpy.run_module('nesaudio', run_name='__main__')"
+    )
+    song = resolve_song_path("mario_overworld")
+    subprocess.run(
+        [sys.executable, "-c", script, "render", str(song), "-o", str(wav_out)],
+        check=True,
+        timeout=30,
+    )
+    with wave.open(str(wav_out), "rb") as wav:
+        assert wav.getnchannels() == 1
+        assert wav.getnframes() > 0
