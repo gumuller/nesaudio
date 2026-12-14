@@ -5,6 +5,7 @@ Spectrum analyzer widget
 from textual.widget import Widget
 from rich.text import Text
 import numpy as np
+from numpy.typing import NDArray
 
 from ...config import SPECTRUM_BINS
 
@@ -69,7 +70,8 @@ class SpectrumWidget(Widget):
         bins = min(width, self.bins)
         bar_width = width // bins
         usable_width = bar_width * bins
-        levels, peaks = self.display_data, self.peak_data
+        levels: NDArray[np.float64] = self.display_data
+        peaks: NDArray[np.float64] = self.peak_data
         if bins < self.bins:
             starts = np.arange(bins) * self.bins // bins
             levels = np.maximum.reduceat(levels, starts)
