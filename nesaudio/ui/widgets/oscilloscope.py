@@ -21,6 +21,7 @@ class OscilloscopeWidget(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.waveform = np.zeros(256, dtype=np.float32)
+        self.crt = False
         self.wave_style = "bright_cyan bold"
         self.axis_style = "grey35"
 
@@ -75,7 +76,8 @@ class OscilloscopeWidget(Widget):
             for c in range(width):
                 bits = grid[r][c]
                 if bits:
-                    text.append(chr(0x2800 | bits), style=self.wave_style)
+                    style = self.wave_style + (" dim" if self.crt and r % 2 else "")
+                    text.append(chr(0x2800 | bits), style=style)
                 elif r == axis_row:
                     text.append(chr(0x2800 | axis_bit), style=self.axis_style)
                 else:

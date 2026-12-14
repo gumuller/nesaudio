@@ -1,0 +1,107 @@
+# Skywire / IV. A submerged music box; the dotted figure passes between the two pulses.
+title: "Skywire 04 / Lanterns Below"
+composer: NESAUDIO
+genre: Ambient
+tempo: 84
+time_signature: "4/4"
+loop_start_beat: 16
+instruments:
+  prism: {duty: [0.125, 0.5, 0.25], envelope: [12, 9, 7, 6, 5, 5, 4, 4], decay: 1.15}
+  tide: {duty: [0.5], envelope: [1, 2, 3, 4, 6, 7, 8, 8], vibrato_depth: 0.12, vibrato_rate: 3.8, vibrato_delay: 0.35}
+  lantern: {duty: [0.25, 0.25, 0.5], envelope: [3, 6, 9, 11, 11, 10, 9], vibrato_depth: 0.18, vibrato_rate: 4.2, vibrato_delay: 0.27}
+  bubble: {duty: [0.125], envelope: [6, 4, 3, 1, 0, 0, 2, 1], decay: 0.52}
+tracker:
+  order: [Surface, Ripple, Drift, Below,
+          Lantern, Shadow, Garden, Sand, Lantern, Window, Bloom, Air,
+          Whale, Wake, Reef, Current, Whale, Silver, Bloom, Air,
+          Still, Ripple, Drift, Rising,
+          Mirror, Shadow, Garden, Sand, Lantern, Window, Bloom, Shore]
+  patterns:
+    Surface:
+      pulse1: "D6:prism - - -  - - - -  . . . .  A5:bubble - - ."
+      pulse2: ". . . F#4:prism  - - A4:prism -  - - - -  - - - ."
+    Ripple:
+      pulse1: ". . . .  . . B5:prism -  - A5:prism - -  F#5:prism - - -"
+      pulse2: "B3:tide - - -  - - - -  - - - -  - - - ."
+      triangle: "G2:tide - - -  - - - -  - - - -  . . . ."
+    Drift:
+      pulse1: "E5:lantern - - -  - - - -  . . . C#5:prism  - - E5:prism -"
+      pulse2: "A3:prism - - C#4:prism  - - F#4:prism -  - - - -  A4:bubble - - ."
+      triangle: "F#2:tide - - -  - - - -  C#3:tide - - -  - - - ."
+    Below:
+      pulse1: "D5:tide - - -  - - - -  C#5:tide - - -  - - . ."
+      pulse2: ". . E4:bubble -  . . B4:bubble -  . . E4:bubble -  . . A4:bubble -"
+      triangle: "E2:tide - - -  - - - -  A2:tide - - -  - - . ."
+      noise: ". . . .  . . . .  . . . .  13::short . . ."
+    Lantern: &lantern
+      pulse1: "D5:lantern - - -  - - A4:lantern -  - B4:lantern - -  F#5:prism - - -"
+      pulse2: "G3:prism - - D4:prism  - - B4:prism -  . A4:prism - -  D4:prism - - ."
+      triangle: "G2:tide - - -  - - - .  D3:tide - - -  - - . ."
+      noise: &breath ". . . .  . . 12::short .  . . . .  . . 6::short ."
+      dmc: &heart "kick - . .  . . . .  . . . .  . . . ."
+    Shadow: &shadow
+      <<: *lantern
+      pulse1: "E5:lantern - - -  - - D5:lantern -  - - - -  B4:prism - - -"
+      pulse2: "F#3:prism - - B3:prism  - - F#4:prism -  . A4:prism - -  F#4:prism - - ."
+      triangle: "F#2:tide - - -  - - - .  B2:tide - - -  - - . ."
+      dmc: ". . . .  . . . .  . . hat::short .  . . . ."
+    Garden:
+      <<: *lantern
+      pulse1: "G4:lantern - - B4:lantern  - - D5:lantern -  - - E5:lantern -  - - - ."
+      pulse2: "E3:prism - - B3:prism  - - F#4:prism -  . G4:prism - -  B4:prism - - ."
+      triangle: "E2:tide - - -  - - - .  B2:tide - - -  D3:tide - - ."
+    Sand:
+      <<: *shadow
+      pulse1: "F#5:lantern - - -  - - A5:prism -  - E5:prism - -  D5:lantern - - -"
+      pulse2: "D4:prism - - A4:prism  - - C#5:prism -  . A4:prism - -  F#4:prism - - ."
+      triangle: "D2:tide - - -  - - - .  A2:tide - - -  - - . ."
+    Window:
+      <<: *shadow
+      pulse1: "E5:lantern - - -  - - A5:lantern -  - - - -  F#5:prism - - -"
+    Bloom:
+      pulse1: "G5:lantern - - -  - - F#5:prism -  - D5:lantern - -  B4:prism - - -"
+      pulse2: "B4:tide - - -  - - A4:tide -  - G4:tide - -  E4:tide - - -"
+      triangle: "E2:tide - - -  B2:tide - - -  G2:tide - - -  D3:tide - - -"
+      noise: *breath
+      dmc: *heart
+    Air:
+      pulse1: "C#5:lantern - - -  - - - -  - - - .  E5:bubble - F#5:bubble -"
+      pulse2: "A3:prism - - E4:prism  - - B4:prism -  . C#5:prism - -  A4:prism - - ."
+      triangle: "A2:tide - - -  - - - -  E2:tide - - -  - - . ."
+    Whale: &whale
+      pulse1: "F#5:prism - - D5:prism  - - A4:prism -  . D5:prism - -  F#5:prism - - ."
+      pulse2: "B3:lantern - - -  - - F#4:lantern -  - E4:lantern - -  D4:lantern - - -"
+      triangle: "B1:tide - - -  - - F#2:tide -  B2:tide - - -  - - A2:tide -"
+      dmc: "tom - . .  . . . .  . . hat::short .  . . . ."
+    Wake:
+      <<: *whale
+      pulse1: "E5:prism - - C#5:prism  - - A4:prism -  . C#5:prism - -  E5:prism - - ."
+      pulse2: "C#4:lantern - - -  - - E4:lantern -  - - - -  A4:lantern - - -"
+      triangle: "A1:tide - - -  - - E2:tide -  A2:tide - - -  - - E2:tide -"
+    Reef:
+      <<: *lantern
+      pulse1: "G5:prism - - D5:prism  - - B4:prism -  . A4:prism - -  D5:prism - - ."
+      pulse2: "B4:lantern - - -  - - A4:lantern -  - F#4:lantern - -  G4:lantern - - -"
+    Current:
+      <<: *shadow
+      pulse1: "A4:lantern:slide - - -  - - - .  F#5:prism - - -  E5:prism - - ."
+      pulse2: "F#4:lantern - - -  - - - -  D4:tide - - -  - - . ."
+    Silver:
+      <<: *whale
+      pulse1: "C#6:prism - - A5:prism  - - E5:prism -  . C#5:prism - -  A4:prism - - ."
+      pulse2: "A3:lantern - - C#4:lantern  - - E4:lantern -  - - A4:lantern -  - - - -"
+      triangle: "A2:tide - - -  - - - -  E3:tide - - -  - - . ."
+    Still:
+      pulse1: "D6:bubble - - -  - - . .  . . . .  . . . ."
+      pulse2: ". . . .  . . A4:bubble -  - - . .  . . F#4:bubble -"
+    Rising:
+      pulse1: "E4:prism - - G4:prism  - - B4:prism -  . C#5:prism - -  E5:prism - - ."
+      pulse2: "B3:tide - - -  - - - -  C#4:tide - - -  - - - ."
+      triangle: "E2:tide - - -  - - - .  A2:tide - - -  - - - ."
+    Mirror:
+      <<: *lantern
+      pulse1: "D6:prism - - -  - - A5:lantern -  - B5:lantern - -  F#5:prism - - -"
+    Shore:
+      pulse1: "E5:lantern - - C#5:lantern  - - D5:prism -  - - - -  - - - ."
+      pulse2: "A4:tide - - -  - - F#4:tide -  - - - -  - - - ."
+      triangle: "A2:tide - - -  - - D2:tide -  - - - -  - - - ."

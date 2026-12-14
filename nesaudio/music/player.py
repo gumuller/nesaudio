@@ -2,11 +2,11 @@
 Music player integrating the sample-accurate scheduler with the audio engine.
 """
 
+from pathlib import Path
 from typing import Optional
 
-import numpy as np
-
-from .parser import NAUParser, SampleDefinition, Song
+from .native import NATIVE_EXTENSIONS, NativeTrack
+from .parser import NAUParser, Song
 
 
 class MusicPlayer:
@@ -23,8 +23,9 @@ class MusicPlayer:
         self.parser = NAUParser()
         self.current_song: Optional[Song] = None
         self.current_file: Optional[str] = None
+        self.native: NativeTrack | None = None
 
-    def load(self, filepath: str):
+    def load(self, filepath: str, track: int = 1):
         """
         Load a .nau file and hand it to the engine's scheduler (thread-safe).
 
@@ -35,43 +36,23 @@ class MusicPlayer:
             FileNotFoundError: If file doesn't exist
             ValueError: If file is invalid
         """
-        song = self.parser.parse(filepath)
+        path = Path(filepath)
+        native = None
+        if path.suffix.lower() in NATIVE_EXTENSIONS:
+            native = NativeTrack(path, self.audio_engine.sample_rate, track)
+            song = native.song
+        else:
+            if track != 1:
+                raise ValueError("Only NSF and NSFe have subtracks")
+            song = self.parser.parse(filepath)
+        self.audio_engine.load_song(song, native)
         self.current_song = song
         self.current_file = filepath
+        self.native = native
 
-        with self.audio_engine.lock:
-            self.audio_engine.channels.set_region(song.region)
-
-            # Configure channel defaults (per-note values still override at play time).
-            for channel_name, channel_data in song.channels.items():
-                channel = self.audio_engine.channels.get_channel(channel_name)
-                if channel:
-                    channel.set_enabled(channel_data.enabled)
-                    channel.set_volume(channel_data.volume)
-                    if hasattr(channel, "set_duty_cycle"):
-                        channel.set_duty_cycle(channel_data.duty_cycle)
-                    if hasattr(channel, "set_mode"):
-                        channel.set_mode(channel_data.mode)
-
-            # Load all defined DMC samples into the DMC sample bank.
-            dmc_channel = self.audio_engine.channels.dmc
-            dmc_channel.clear_samples()
-            if song.samples:
-                for sample_id, payload in song.samples.items():
-                    if isinstance(payload, SampleDefinition) and payload.dpcm_bytes is not None:
-                        dmc_channel.load_dpcm(
-                            payload.dpcm_bytes,
-                            sample_id=sample_id,
-                            rate_index=payload.rate_index,
-                            initial_level=payload.initial_level,
-                        )
-                    else:
-                        dmc_channel.load_sample(
-                            np.asarray(payload, dtype=np.float32),
-                            sample_id=sample_id,
-                        )
-
-            self.audio_engine.load_song(song)
+    def restore(self) -> None:
+        """Reinstall the selected score after a temporary audition."""
+        self.audio_engine.load_song(self.current_song or Song(), self.native)
 
     def play(self, loop: bool = False):
         """Start playing the loaded song."""

@@ -140,6 +140,24 @@ def test_midi_importer_and_cli(tmp_path, capsys):
     assert cli_out.exists()
 
 
+def test_import_effective_tempo_and_quoted_title(tmp_path, monkeypatch):
+    mid = tmp_path / "slow.mid"
+    mid.write_bytes(_build_test_midi_bytes().replace(b"\x07\xa1\x20", b"\x0f\x42\x40"))
+    dest = tmp_path / "slow.nau"
+    import_midi_to_nau(str(mid), title='The "Bridge"')
+    song = NAUParser().parse(str(dest))
+    assert song.title == 'The "Bridge"' and song.tempo == 60
+    assert song.channels["pulse1"].notes[0].duration == 1
+    original = dest.read_bytes()
+
+    def reject(*args):
+        raise ValueError("invalid output")
+
+    monkeypatch.setattr(NAUParser, "parse", reject)
+    assert cli_main(["import", str(mid), "--title", "Replacement"]) == 1
+    assert dest.read_bytes() == original
+
+
 def test_tui_visualizers_themes_poly_arp_and_modals(tmp_path):
     async def _run():
         engine = AudioEngine(44100, 512)

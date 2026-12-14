@@ -1,0 +1,138 @@
+# Skywire / III. The triangle plays the left hand; the pulses trade the rag.
+title: "Skywire 03 / Pocketwatch Parade"
+composer: NESAUDIO
+genre: Ragtime
+tempo: 132
+time_signature: "4/4"
+loop_start_beat: 16
+instruments:
+  reed: {duty: [0.25, 0.125, 0.25], envelope: [7, 13, 13, 11, 10], vibrato_depth: 0.13, vibrato_rate: 6.5, vibrato_delay: 0.12}
+  wood: {duty: [0.5, 0.125], envelope: [15, 11, 8, 6, 4, 3], decay: 0.21}
+  tine: {duty: [0.125, 0.75], envelope: [12, 8, 5, 4, 3], decay: 0.45}
+tracker:
+  order: [Windup, Tick, Tock, Spring,
+          Hat, Tassel, Penny, Pipe, Park, Wink, Bell, Step,
+          Hat, Tilt, Penny, Pipe, Park, Wink, Bow, Smile,
+          Cotton, Candy, Bells, Bounce, Skip, Blow, Polish, March,
+          Cotton, Candy, Answer, Bounce, Skip, Blow, Bow, Smile,
+          Tick, Tock, Footwork, Spring,
+          Hat, Tassel, Flip, Pipe, Park, Wink, Bow, Finale]
+  patterns:
+    Windup:
+      pulse2: "G4:tine . . .  . . D5:tine .  G4:tine . . .  . . D5:tine ."
+      noise: &tick "13::short . . .  9::short . . .  13::short . . .  9::short . . ."
+    Tick:
+      pulse1: ". . . .  B5:wood . A5:wood .  . . . .  B5:wood . A5:wood ."
+      pulse2: "D4:wood . G4:wood .  . . . .  D4:wood . G4:wood .  . . . ."
+      noise: *tick
+    Tock:
+      pulse1: "G5:wood . . .  . . E5:wood .  F#5:wood . . .  . . D5:wood ."
+      pulse2: ". . C4 E4  G4::short . . .  . . B3 D4  F#4::short . . ."
+      triangle: "C3 . . .  G2 . . .  B2 . . .  D3 . . ."
+      noise: *tick
+    Spring:
+      pulse1: "A4:reed - - .  C5:wood . D5:wood .  . . . .  D4 E4 F#4 A4"
+      pulse2: "F#4 - - .  A4 . C5 .  . . . .  . . . ."
+      triangle: "D2 - . .  A2 . D3 .  . . . .  . . . ."
+      dmc: "tom . . .  clap . . .  tom . tom .  snare . . ."
+    Hat: &hat
+      pulse1: "B4:reed - . D5  - E5 D5 .  G5:reed - . E5  - D5 B4 ."
+      pulse2: ". . B3:wood D4  G4:wood . . .  . . D4:wood G4  B4:wood . . ."
+      triangle: "G2 - . .  . . . .  D3 - . .  . . E3 ."
+      noise: ". . 4::short .  9::short . . .  . . 4::short .  9::short . 4::short ."
+      dmc: "kick::short . . .  . . . .  . . . .  clap::short . . ."
+    Tassel: &tassel
+      <<: *hat
+      pulse1: "G#4:reed - . B4  - D5 E5 .  G#5:reed - . E5  - D5 B4 ."
+      pulse2: ". . G#3:wood B3  D4:wood . . .  . . D4:wood G#4  B4:wood . . ."
+      triangle: "E2 - . .  . . . .  B2 - . .  . . G#2 ."
+    Penny: &penny
+      <<: *hat
+      pulse1: "A4:reed - C5 .  E5 . . F#5  - E5 C5 .  A4 C5 E5 ."
+      pulse2: ". . C4:wood E4  A4:wood . . .  . . E4:wood A4  C5:wood . . ."
+      triangle: "A2 - . .  . . C3 .  E3 - . .  . . C3 ."
+    Pipe: &pipe
+      <<: *hat
+      pulse1: "F#5:reed - - A5  - F#5 . .  D5:wood . C5:wood .  A4 . F#4 ."
+      pulse2: ". . F#3:wood A3  C4:wood . . .  . . C4:wood F#4  A4:wood . . ."
+      triangle: "D2 - . .  . . . .  A2 - . .  D3 . F#2 ."
+      dmc: "kick::short . . .  . . . .  snare::short . . .  hat . hat ."
+    Park:
+      <<: *hat
+      pulse1: "G4:wood . B4 D5  G5:reed - - .  . E5 - G5  - E5 C5 ."
+      pulse2: ". . . .  B3:wood . D4 .  E4 . . .  G4:wood . C5 ."
+      triangle: "G2 - . .  . . D3 .  C3 - . .  . . G2 ."
+    Wink:
+      <<: *tassel
+      pulse1: "B4:reed - . G4  - D4 . .  . . G#4:wood .  B4 C5 B4 ."
+      pulse2: ". . G4:wood B4  D5:wood . . .  E5 D5 B4 .  G#4 . . ."
+      triangle: "B2 - . .  . . G2 .  E2 - . .  . . G#2 ."
+    Bell:
+      <<: *penny
+      pulse1: "A4:wood . C5 E5  A5:reed - - .  F#5:wood . D5 .  C5 . A4 ."
+      triangle: "A2 . . .  E3 . . .  D3 . . .  A2 . . ."
+    Step:
+      <<: *pipe
+      pulse1: "G4:reed - B4 .  D5 - . .  C5:wood B4 A4 G4  F#4 A4 D5 ."
+      triangle: "G2 . . .  D3 . . .  D2 . . .  A2 . D3 ."
+    Tilt:
+      <<: *tassel
+      pulse1: ". B4 C5 C#5  D5:reed - - .  G#5 - . B5  - G#5 E5 ."
+    Bow: &bow
+      <<: *hat
+      pulse1: "C5:reed - . A4  - C5 . .  A4 . F#4 .  D4 . . ."
+      pulse2: ". . A3 C4  E4:wood . . .  . . F#3 A3  C4:wood . . ."
+      triangle: "A2 . . .  E3 . . .  D2 . . .  A2 . F#2 ."
+    Smile:
+      <<: *hat
+      pulse1: "G4:reed - - .  B4 . D5 .  G5:reed - - .  F5 . E5 ."
+      pulse2: "B3 - - .  D4 . G4 .  B4 - - .  A4 . G4 ."
+      triangle: "G2 - . .  D3 . . .  G3 . . .  B2 . . ."
+    Cotton:
+      <<: *hat
+      pulse1: "E5:tine . . .  . . G5:tine .  . . . .  E5:tine . D5 ."
+      pulse2: "C4:reed - . E4  - G4 E4 .  A4:reed - . G4  - E4 C4 ."
+      triangle: "C3 . . .  G2 . . .  C3 . . .  G2 . . ."
+    Candy:
+      <<: *hat
+      pulse1: "E5:tine . . .  . . G5:tine .  . . A#5:tine .  G5 . E5 ."
+      pulse2: "C#4:reed - . E4  - G4 E4 .  A#4:reed - . G4  - E4 C#4 ."
+      triangle: "C#3 . . .  G2 . . .  A#2 . . .  C#3 . . ."
+    Bells: &bells
+      <<: *hat
+      pulse1: ". . B5:tine .  . . G5:tine .  . . D5:tine .  B4 . D5 ."
+      pulse2: "D4 G4 B4 .  D5:reed - . B4  - G4 D4 .  G4 - - ."
+      triangle: "D3 . . .  G2 . . .  B2 . . .  D3 . . ."
+    Bounce:
+      <<: *tassel
+      pulse1: "E5:wood . B4 .  . . G#5:wood .  E5:wood . . .  . . . ."
+      pulse2: "G#4:reed - . B4  - D5 E5 .  D5 . B4 .  G#4 A4 B4 ."
+    Skip:
+      <<: *penny
+      pulse1: "A5:reed - . E5  - C#5 . .  B4 C#5 E5 G5  A5 - - ."
+      pulse2: ". . C#4:wood E4  G4:wood . . .  . . E4:wood G4  C#5:wood . . ."
+    Blow:
+      <<: *pipe
+      pulse1: "A5::short . C6::short .  A5::short . . .  F#5:reed - - -  D5 . C5 ."
+    Polish:
+      <<: *hat
+      pulse1: "B4 G4 D4 G4  B4 D5 G5 .  F5:reed - . D5  - B4 G4 ."
+    March:
+      <<: *bow
+      pulse1: "E4:wood . G4 .  C5 . B4 .  A4 . F#4 .  G4 - . ."
+      triangle: "C3 - . .  G2 . . .  D3 . . .  G2 . . ."
+    Answer:
+      <<: *bells
+      pulse1: "D5:reed - . B4  - G4 D4 .  G4 B4 D5 .  G5 - - ."
+      pulse2: ". . G4:tine .  . . D4:tine .  . . B3:tine .  G3 . B3 ."
+    Footwork:
+      noise: *tick
+      dmc: "tom . . clap  . hat clap .  tom . . clap  . hat clap ."
+    Flip:
+      <<: *penny
+      pulse1: "A4 C5 E5 A5  C6 A5 E5 C5  A4:wood . E5:wood .  C5 A4 C5 E5"
+    Finale:
+      pulse1: "G4 B4 D5 G5  . . D5:wood .  G5:reed - - -  . . . ."
+      pulse2: "B3 D4 G4 B4  . . B4:wood .  B4 - - -  . . . ."
+      triangle: "G2 - . .  D3 . . .  G2 - - .  . . . ."
+      dmc: "kick . . .  . . clap .  kick . . .  . . hat ."

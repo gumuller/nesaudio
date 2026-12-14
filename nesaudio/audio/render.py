@@ -15,67 +15,68 @@ import numpy as np
 from .engine import AudioEngine
 from .wav_io import write_wav
 from ..music.player import MusicPlayer
+from ..music.tracker import TRACKS
 from ..config import SAMPLE_RATE, BUFFER_SIZE
 
 
 def render_file(filepath: str, sample_rate: int = SAMPLE_RATE,
-                block: int = BUFFER_SIZE, max_seconds: float = 900.0) -> np.ndarray:
-    """Render a .nau file to a mono float32 numpy array in [-1, 1]."""
+                block: int = BUFFER_SIZE, max_seconds: float = 900.0, *,
+                profile: str = "classic", track: int = 1, solo: str | None = None) -> np.ndarray:
+    """Render a score or native subtrack to mono or Studio stereo float32."""
     engine = AudioEngine(sample_rate, block)
+    engine.set_profile(profile)
     player = MusicPlayer(engine)
-    player.load(str(filepath))
+    player.load(str(filepath), track=track)
+    if solo:
+        if solo not in TRACKS or player.native:
+            raise ValueError("Stems require a .nau score and a valid channel")
+        engine.toggle_solo(solo)
     engine.play_song(loop=False)
 
     blocks = []
-    max_samples = int(max_seconds * sample_rate)
+    max_samples = min(round(max_seconds * sample_rate), engine.scheduler.total_samples)
     total = 0
     while engine.scheduler.playing and total < max_samples:
-        chunk = engine._render_song_block(block)
+        chunk = engine._render_song_block(min(block, max_samples - total))
         blocks.append(chunk)
         total += len(chunk)
 
     if not blocks:
-        return np.zeros(0, dtype=np.float32)
-    return np.concatenate(blocks).astype(np.float32)
+        return np.zeros((0, 2) if profile == "studio" else (0,), dtype=np.float32)
+    return np.concatenate(blocks)
 
 
 def render_file_to_wav(filepath: str, out_path: Optional[str] = None,
-                       sample_rate: int = SAMPLE_RATE) -> tuple[str, np.ndarray]:
+                       sample_rate: int = SAMPLE_RATE, *, profile: str = "classic",
+                       track: int = 1, stems: bool = False,
+                       max_seconds: float = 900.0) -> tuple[str, np.ndarray]:
     """Render a .nau file and write it to a WAV, returning (path, audio)."""
-    audio = render_file(filepath, sample_rate=sample_rate)
+    if stems and Path(filepath).suffix.lower() != ".nau":
+        raise ValueError("Stem export is available for .nau scores only")
+    audio = render_file(filepath, sample_rate, profile=profile, track=track, max_seconds=max_seconds)
     if out_path is None:
         out_dir = Path("recordings")
         out_dir.mkdir(exist_ok=True)
-        out_path = str(out_dir / (Path(filepath).stem + ".wav"))
+        suffix = f"-{track}" if track != 1 else ""
+        out_path = str(out_dir / (Path(filepath).stem + suffix + ".wav"))
+    if Path(out_path).resolve() == Path(filepath).resolve():
+        raise ValueError("Input and output must be different files")
     saved = write_wav(out_path, audio, sample_rate)
+    if stems:
+        dest = Path(saved)
+        folder = dest.parent / (dest.stem + "_stems")
+        for name in TRACKS:
+            stem = render_file(filepath, sample_rate, profile=profile, solo=name, max_seconds=max_seconds)
+            write_wav(folder / f"{name}.wav", stem, sample_rate)
     return saved, audio
 
 
 if __name__ == "__main__":
     import sys
 
+    from ..cli import main
+
     args = sys.argv[1:]
-    if not args:
-        print("Usage: python -m nesaudio.audio.render <file.nau> [out.wav]")
-        print("       python -m nesaudio.audio.render --all")
-        raise SystemExit(1)
-
-    if args[0] == "--all":
-        music_dir = Path("music")
-        out_dir = Path("recordings")
-        out_dir.mkdir(exist_ok=True)
-        for nau in sorted(music_dir.glob("*.nau")):
-            try:
-                dest = out_dir / (nau.stem + ".wav")
-                _, audio = render_file_to_wav(str(nau), str(dest))
-                peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
-                print(f"OK   {nau.name:34s} {len(audio) / SAMPLE_RATE:6.2f}s  peak={peak:.3f}")
-            except Exception as exc:  # noqa: BLE001 - report and continue
-                print(f"FAIL {nau.name:34s} {exc}")
-        raise SystemExit(0)
-
-    out = args[1] if len(args) > 1 else None
-    path, audio = render_file_to_wav(args[0], out)
-    peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
-    print(f"Rendered {len(audio)} samples ({len(audio) / SAMPLE_RATE:.2f}s) -> {path}")
-    print(f"Peak level: {peak:.3f}")
+    if len(args) == 2 and not any(arg.startswith("-") for arg in args):
+        args.insert(1, "-o")
+    raise SystemExit(main(["render", *args]))

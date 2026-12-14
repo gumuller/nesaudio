@@ -7,9 +7,12 @@ import math
 from typing import Deque, Dict, Optional, Tuple
 
 from rich.text import Text
+from textual import events
+from textual.message import Message
 from textual.widget import Widget
 
 from ...music.parser import Song
+from ...music.pitch import SEMITONE_TO_NOTE
 
 _DEFAULT_CHANNEL_STYLES: Dict[str, str] = {
     "pulse1": "bright_cyan",
@@ -33,12 +36,19 @@ def _freq_to_midi(freq: float) -> Optional[int]:
 class PianoRollWidget(Widget):
     """Live scrolling multi-channel note roll."""
 
+    class Point(Message):
+        def __init__(self, seconds: float, pitch: str, edit: bool):
+            super().__init__()
+            self.seconds, self.pitch, self.edit = seconds, pitch, edit
+
     def __init__(self, window_seconds: float = 3.5, **kwargs):
         super().__init__(**kwargs)
         self.window_seconds = window_seconds
         self.song: Optional[Song] = None
         self.song_time: float = 0.0
         self.is_song_active: bool = False
+        self.crt = False
+        self.low, self.high = _MIDI_MIN, _MIDI_MAX
         self.channel_styles: Dict[str, str] = dict(_DEFAULT_CHANNEL_STYLES)
         # Scrolling live-play trail: deque of dict[channel_name -> midi_or_drum]
         self._live_history: Deque[Dict[str, int]] = deque(maxlen=120)
@@ -49,7 +59,27 @@ class PianoRollWidget(Widget):
 
     def set_song(self, song: Optional[Song]) -> None:
         self.song = song
+        pitches = [
+            round(69 + 12 * math.log2(n.frequency / 440))
+            for ch in song.channels.values() for n in ch.notes if n.frequency > 0
+        ] if song else []
+        self.low = min([_MIDI_MIN, *pitches])
+        self.high = max([_MIDI_MAX, *pitches])
         self.refresh()
+
+    @staticmethod
+    def _pitch(midi: int) -> str:
+        return f"{SEMITONE_TO_NOTE[midi % 12]}{midi // 12 - 1}"
+
+    def on_click(self, event: events.Click) -> None:
+        if not self.song or not self.is_song_active:
+            return
+        grid = max(4, self.size.width - 5)
+        seconds = self.song_time + (event.x - 5 - min(3, grid - 1)) * self.window_seconds / grid
+        r = min(1.0, max(0, event.y) / max(1, self.size.height - 3))
+        midi = round(self.high - r * (self.high - self.low))
+        self.post_message(self.Point(max(0, min(self.song.duration, seconds)), self._pitch(midi),
+                                     event.shift or event.button == 3 or event.chain >= 2))
 
     def update_state(self, song_time: float, is_song_active: bool,
                      live_states: Dict[str, dict]) -> None:
@@ -82,9 +112,9 @@ class PianoRollWidget(Widget):
         ]
 
         def midi_to_row(midi: int) -> int:
-            clamped = max(_MIDI_MIN, min(_MIDI_MAX, midi))
-            frac = (clamped - _MIDI_MIN) / float(_MIDI_MAX - _MIDI_MIN)
-            return max(0, min(height - 1, height - 1 - int(round(frac * (height - 1)))))
+            clamped = max(self.low, min(self.high, midi))
+            frac = (clamped - self.low) / float(self.high - self.low)
+            return round((1 - frac) * (height - 2))
 
         playhead_col = min(3, grid_w - 1)
         if self.is_song_active and self.song is not None:
@@ -144,24 +174,16 @@ class PianoRollWidget(Widget):
 
         text = Text()
         for r in range(height):
-            midi_here = int(round(_MIDI_MAX - (r / max(1, height - 1)) * (_MIDI_MAX - _MIDI_MIN)))
+            midi_here = round(self.high - r / (height - 2) * (self.high - self.low))
             if r == height - 1:
                 lbl = "DRUM "
-            elif r == 0:
-                lbl = "C6   "
-            elif r == height // 2:
-                lbl = "C4   "
             else:
-                lbl = f"M{midi_here:02d}  " if r % 3 == 0 else "     "
+                lbl = f"{self._pitch(midi_here):5s}" if r % 2 == 0 else "     "
             text.append(lbl[:label_w], style="dim")
             for ch_char, style in cells[r]:
-                text.append(ch_char, style=style)
+                text.append(ch_char, style=f"{style} dim" if self.crt and r % 2 else style)
             text.append("\n")
 
-        legend = (
-            "PIANO ROLL  |  "
-            "P1  P2  Tri  Noise  DMC  "
-            f"({'Song Sync' if self.is_song_active else 'Live Trail'})"
-        )
+        legend = "Click: seek   Shift+click: edit selected channel" if self.is_song_active else "Live trail"
         text.append(legend[:width], style="dim")
         return text

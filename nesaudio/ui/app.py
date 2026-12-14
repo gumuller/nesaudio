@@ -6,18 +6,19 @@ from pathlib import Path
 import time
 from typing import Dict, List, Optional, Tuple
 
+from rich.text import Text
 from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.reactive import reactive
 from textual.timer import Timer
-from textual.widgets import Footer, Header, Label
+from textual.widgets import Label
 
 from ..audio.engine import AudioEngine
+from ..audio.mixer import PROFILES
 from ..config import (
     COLOR_ACCENT,
-    COLOR_DMC,
     COLOR_NOISE,
     COLOR_PULSE1,
     COLOR_PULSE2,
@@ -27,12 +28,16 @@ from ..config import (
     UI_UPDATE_FPS,
 )
 from ..music.library import list_songs
+from ..music.instruments import Instrument
 from ..music.pitch import hz_to_pitch, pitch_to_hz
 from ..music.player import MusicPlayer
 from ..presets.effects import PresetManager
+from .preferences import Preferences
 from .screens.help_screen import HelpScreen
+from .screens.note_editor import NoteEditor
 from .screens.sequencer_screen import StepSequencerScreen
 from .screens.song_browser import SongBrowserScreen
+from .screens.studio import InstrumentScreen, MixerScreen
 from .themes import THEME_ORDER, THEMES
 from .widgets.channel_control import ChannelControlWidget, ChannelSelected
 from .widgets.keyboard import KeyboardWidget
@@ -40,6 +45,7 @@ from .widgets.oscilloscope import OscilloscopeWidget
 from .widgets.piano_roll import PianoRollWidget
 from .widgets.sfx_pad import SFXPadWidget, TransportAction
 from .widgets.spectrum import SpectrumWidget
+from .widgets.transport import ModeLine, Transport
 
 # Keyboard to note mapping (C major + sharps)
 KEY_TO_NOTE = {
@@ -106,9 +112,6 @@ class NESAudioApp(App):
     Screen.theme-famicom #keyboard-container {{
         border: solid #d9534f;
     }}
-    Screen.theme-famicom #info-container {{
-        border: solid #f0c040;
-    }}
     Screen.theme-famicom .channel-widget {{
         border: solid #7a2634;
     }}
@@ -123,8 +126,7 @@ class NESAudioApp(App):
     Screen.theme-dmg #left-panel,
     Screen.theme-dmg #viz-container,
     Screen.theme-dmg #transport-container,
-    Screen.theme-dmg #keyboard-container,
-    Screen.theme-dmg #info-container {{
+    Screen.theme-dmg #keyboard-container {{
         border: solid #8bac0f;
     }}
     Screen.theme-dmg .channel-widget {{
@@ -136,11 +138,20 @@ class NESAudioApp(App):
 
     #main-container {{
         width: 100%;
-        height: 100%;
+        height: 1fr;
+    }}
+
+    #mode-line, #key-line {{
+        width: 100%; height: 1; padding: 0 1;
+        background: $panel; color: $text;
+    }}
+
+    #key-line {{
+        color: $text-muted;
     }}
 
     #left-panel {{
-        width: 32;
+        width: 29;
         height: 100%;
         border: solid {COLOR_PULSE1};
         padding: 0 1;
@@ -154,11 +165,13 @@ class NESAudioApp(App):
 
     #viz-container {{
         height: 1fr;
-        min-height: 9;
+        min-height: 6;
         border: solid {COLOR_PULSE2};
         padding: 0 1;
-        margin-bottom: 1;
+        margin: 1 0;
     }}
+
+    #viz-header {{ height: 1; width: 100%; }}
 
     #viz-body {{
         height: 1fr;
@@ -173,34 +186,47 @@ class NESAudioApp(App):
     }}
 
     #transport-container {{
-        height: 4;
+        height: 6;
         border: solid {COLOR_NOISE};
         padding: 0 1;
     }}
 
+    Transport {{ width: 100%; height: 1fr; }}
+
     #sfx-pad-container {{
-        height: 3;
+        height: 2;
         margin-bottom: 1;
     }}
 
     #keyboard-container {{
-        height: 7;
+        height: 6;
         border: solid {COLOR_TRIANGLE};
         padding: 0 1;
     }}
 
     #info-container {{
-        height: 3;
-        border: solid {COLOR_DMC};
+        height: 1;
+        padding: 0 1;
+        color: {COLOR_ACCENT};
+    }}
+
+    #info-container Label {{ height: 1; width: 100%; }}
+
+    .channel-widget {{
+        height: 1fr;
+        border: solid #3b6ea5;
         padding: 0 1;
     }}
 
-    .channel-widget {{
-        height: 5;
-        margin-bottom: 1;
-        padding: 0 1;
-        border: solid #3b6ea5;
-    }}
+    Screen.compact #left-panel {{ width: 22; padding: 0; }}
+    Screen.compact .channel-widget {{ border: none; border-left: solid #3b6ea5; padding: 0 1; }}
+    Screen.compact .channel-widget.selected {{ border-left: heavy {COLOR_ACCENT}; }}
+    Screen.compact #keyboard-container {{ height: 5; }}
+    Screen.compact #transport-container {{ height: 5; }}
+    Screen.compact #viz-container {{ margin: 0; }}
+    Screen.compact #sfx-pad-container {{ margin-bottom: 0; }}
+    Screen.focus-viz #left-panel, Screen.focus-viz #keyboard-container,
+    Screen.focus-viz #sfx-pad-container, Screen.focus-viz #info-container {{ display: none; }}
 
     .channel-widget.selected {{
         border: heavy {COLOR_ACCENT};
@@ -209,7 +235,7 @@ class NESAudioApp(App):
 
     BINDINGS = [
         ("q", "quit", "Quit"),
-        ("escape", "quit", "Quit"),
+        ("escape", "exit_view", "Exit view"),
         ("1", "select_channel('pulse1')", "P1"),
         ("2", "select_channel('pulse2')", "P2"),
         ("3", "select_channel('triangle')", "Tri"),
@@ -230,10 +256,21 @@ class NESAudioApp(App):
         ("full_stop", "next_song", "Next"),
         ("space", "toggle_playback", "Play/Pause"),
         ("0", "stop_playback", "Stop"),
-        Binding("left", "seek_backward", "Seek-", priority=True),
-        Binding("right", "seek_forward", "Seek+", priority=True),
+        ("left", "seek_backward", "Seek-"),
+        ("right", "seek_forward", "Seek+"),
         Binding("tab", "toggle_loop", "Loop", priority=True),
         ("i", "open_sequencer", "Seq"),
+        ("enter", "takeover", "Perform"),
+        ("ctrl+a", "mark_a", "Set A"),
+        ("ctrl+b", "mark_b", "Set B"),
+        ("ctrl+l", "clear_markers", "Clear A-B"),
+        ("ctrl+o", "mixer", "Mixer"),
+        ("ctrl+d", "instrument", "Instrument"),
+        ("ctrl+e", "edit_current", "Edit note"),
+        ("ctrl+f", "fullscreen", "Focus"),
+        ("ctrl+r", "crt", "CRT"),
+        ("ctrl+up", "native_track(1)", "Next subtrack"),
+        ("ctrl+down", "native_track(-1)", "Previous subtrack"),
         ("r", "toggle_recording", "Rec"),
         ("f1", "trigger_effect('jump')", "Jump"),
         ("f2", "trigger_effect('coin')", "Coin"),
@@ -264,7 +301,7 @@ class NESAudioApp(App):
     NOTE_OFF_INITIAL_TIMEOUT = 0.6
 
     def __init__(self, audio_engine: Optional[AudioEngine] = None,
-                 start_audio: bool = True):
+                 start_audio: bool = True, settings_path: Path | None = None):
         super().__init__()
         self.audio_engine: Optional[AudioEngine] = audio_engine
         self._start_audio = start_audio
@@ -275,6 +312,17 @@ class NESAudioApp(App):
         self._note_off_timer: Optional[Timer] = None
         self._playlist: List[Path] = []
         self._playlist_idx: int = -1
+        self._queue_mode = False
+        self._advance_on_end = False
+        self._marker_a: float | None = None
+        self._preview_timer: Timer | None = None
+        self._audition_state: tuple[bool, bool, float, tuple[float, float] | None] | None = None
+        self._patch: Instrument | None = None
+        self.crt = False
+        self.focus_viz = False
+        if settings_path is None and start_audio:
+            settings_path = Path.home() / ".nesaudio" / "settings.json"
+        self.preferences = Preferences(settings_path)
 
         # Widgets
         self.viz_header: Optional[Label] = None
@@ -283,18 +331,20 @@ class NESAudioApp(App):
         self.piano_roll_widget: Optional[PianoRollWidget] = None
         self.keyboard_widget: Optional[KeyboardWidget] = None
         self.channel_widgets: Dict[str, ChannelControlWidget] = {}
-        self.transport_label: Optional[Label] = None
+        self.transport_label: Optional[Transport] = None
         self.info_label: Optional[Label] = None
+        self.mode_line = ModeLine()
+        self._viz_caption = ""
 
     def compose(self) -> ComposeResult:
         """Create UI layout."""
-        yield Header()
+        yield self.mode_line
 
         with Container(id="main-container"):
             with Horizontal():
                 # Left panel - Channel controls with VU meters
                 with VerticalScroll(id="left-panel"):
-                    yield Label("🎵 CHANNELS (1-5)", classes="section-title")
+                    yield Label(" VOICES  /  1-5", classes="section-title")
                     for key, title in _CHANNEL_LABELS:
                         classes = "channel-widget selected" if key == self.current_channel else "channel-widget"
                         widget = ChannelControlWidget(title, channel_key=key, classes=classes)
@@ -303,8 +353,12 @@ class NESAudioApp(App):
 
                 # Right panel - Visualizer, transport, clickable pad, keyboard, info
                 with Vertical(id="right-panel"):
+                    with Container(id="transport-container"):
+                        self.transport_label = Transport()
+                        yield self.transport_label
+
                     with Container(id="viz-container"):
-                        self.viz_header = Label("📊 VISUALIZER: SPECTRUM  [F8: Switch | F7: Theme]", markup=False)
+                        self.viz_header = Label("", id="viz-header", markup=False)
                         yield self.viz_header
                         with Horizontal(id="viz-body"):
                             self.spectrum_widget = SpectrumWidget(bins=SPECTRUM_BINS)
@@ -313,13 +367,6 @@ class NESAudioApp(App):
                             yield self.oscilloscope_widget
                             self.piano_roll_widget = PianoRollWidget()
                             yield self.piano_roll_widget
-
-                    with Container(id="transport-container"):
-                        self.transport_label = Label(
-                            "▶ Live Mode | Press B to browse .nau songs | Master: 70%",
-                            markup=False,
-                        )
-                        yield self.transport_label
 
                     with Container(id="sfx-pad-container"):
                         yield SFXPadWidget()
@@ -332,7 +379,8 @@ class NESAudioApp(App):
                         self.info_label = Label("🎹 NESAUDIO v1.0 - Live Mode", markup=False)
                         yield self.info_label
 
-        yield Footer()
+        yield Label("B Shelf   Enter Play part   I Tracker   F8 View   ^O Mix   R Rec   ? Help   Q",
+                    id="key-line", markup=False)
 
     def on_mount(self) -> None:
         """Initialize audio engine, playlist, visualizer mode, and theme."""
@@ -341,7 +389,9 @@ class NESAudioApp(App):
 
         self.music_player = MusicPlayer(self.audio_engine)
         self.preset_manager = PresetManager(self.audio_engine)
-        self._playlist = list_songs()
+        self._playlist = list_songs(include_native=True)
+        self._read_preferences()
+        self.screen.set_class(self.size.width < 108 or self.size.height < 35, "compact")
 
         audio_status = "Audio ready"
         if self._start_audio:
@@ -355,9 +405,62 @@ class NESAudioApp(App):
         self._apply_theme(self.theme_name)
         self._apply_visualizer_mode(self.viz_mode)
         self._refresh_selection_styles()
-        self.update_info(
-            f"{audio_status} | Oct: {self.current_octave} | Ch: {self.current_channel.upper()} | Press ? for Help"
-        )
+        self.update_info(f"{audio_status}  /  Octave {self.current_octave}  /  ? Help")
+        self.update_display()
+
+    def on_resize(self, event: events.Resize) -> None:
+        if self.screen_stack:
+            self.screen_stack[0].set_class(event.size.width < 108 or event.size.height < 35, "compact")
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if len(self.screen_stack) > 1 and action in ("toggle_loop", "seek_forward", "seek_backward"):
+            return False
+        return super().check_action(action, parameters)
+
+    def _read_preferences(self) -> None:
+        engine = self.audio_engine
+        data = self.preferences.settings
+        if not engine or not data:
+            return
+        if data.get("theme") in THEME_ORDER:
+            self.theme_name = data["theme"]
+        if data.get("viz") in _VIZ_MODES:
+            self.viz_mode = data["viz"]
+        self.crt = bool(data.get("crt", False))
+        self.loop_song = bool(data.get("loop", False))
+        if data.get("profile") in PROFILES:
+            engine.set_profile(data["profile"])
+        if data.get("region") in ("ntsc", "pal"):
+            engine.set_region(data["region"])
+        if data.get("poly") in _POLY_MODES:
+            self.poly_mode = data["poly"]
+        try:
+            engine.set_master_volume(float(data.get("master", 0.7)))
+            engine.set_playback_speed(float(data.get("speed", 1.0)))
+            if isinstance(data.get("studio"), dict):
+                for key, value in data["studio"].items():
+                    engine.set_studio_control(key, float(value))
+            if data.get("patch"):
+                self._patch = Instrument.parse(data["patch"])
+                engine.set_live_instrument(self._patch)
+        except (TypeError, ValueError, OverflowError):
+            self.update_info("Ignored invalid audio preferences")
+
+    def _save_preferences(self) -> None:
+        engine = self.audio_engine
+        if not engine or not self.preferences.path:
+            return
+        self.preferences.settings = {
+            "theme": self.theme_name, "viz": self.viz_mode, "crt": self.crt,
+            "loop": self.loop_song, "poly": self.poly_mode, "profile": engine.get_profile(),
+            "studio": engine.studio_controls(), "region": engine.get_region(),
+            "master": engine.get_master_volume(), "speed": engine.get_playback_speed(),
+            "patch": self._patch.to_dict() if self._patch else None,
+        }
+        try:
+            self.preferences.save()
+        except OSError as exc:
+            self.update_info(f"Could not save preferences: {exc}")
 
     def _apply_theme(self, key: str) -> None:
         theme = THEMES.get(key, THEMES["nes"])
@@ -375,10 +478,13 @@ class NESAudioApp(App):
     def _apply_visualizer_mode(self, mode: str) -> None:
         if self.spectrum_widget:
             self.spectrum_widget.display = mode in ("spectrum", "split")
+            self.spectrum_widget.crt = self.crt
         if self.oscilloscope_widget:
             self.oscilloscope_widget.display = mode in ("oscilloscope", "split")
+            self.oscilloscope_widget.crt = self.crt
         if self.piano_roll_widget:
             self.piano_roll_widget.display = mode == "piano_roll"
+            self.piano_roll_widget.crt = self.crt
 
         labels = {
             "spectrum": "SPECTRUM ANALYZER",
@@ -388,9 +494,9 @@ class NESAudioApp(App):
         }
         if self.viz_header:
             theme_lbl = THEMES.get(self.theme_name, THEMES["nes"]).label
-            self.viz_header.update(
-                f"📊 {labels.get(mode, mode.upper())}  |  Skin: {theme_lbl}  [F8: Viz | F7: Skin]"
-            )
+            crt = " / CRT" if self.crt else ""
+            self._viz_caption = f"{labels.get(mode, mode.upper())}  /  {theme_lbl}{crt}"
+            self.viz_header.update(self._viz_caption)
 
     def _refresh_selection_styles(self) -> None:
         for name, widget in self.channel_widgets.items():
@@ -399,13 +505,19 @@ class NESAudioApp(App):
             else:
                 widget.remove_class("selected")
         if self.keyboard_widget:
+            if self.audio_engine:
+                self.keyboard_widget.drum_names = self.audio_engine.dmc_samples()
             self.keyboard_widget.set_channel_mode(self.current_channel)
             self.keyboard_widget.set_poly_mode(self.poly_mode)
 
     def update_display(self):
         """Refresh visualizers, VU meters, auto-lit keyboard, and music transport."""
-        if not self.audio_engine:
+        if not self.audio_engine or len(self.screen_stack) > 1:
             return
+        if self._advance_on_end and not self.audio_engine.is_song_playing():
+            self._advance_on_end = False
+            if self._playlist_idx + 1 < len(self._playlist):
+                self.action_next_song()
 
         if self.spectrum_widget and self.spectrum_widget.display:
             spectrum_data = self.audio_engine.get_spectrum_data(SPECTRUM_BINS)
@@ -416,9 +528,13 @@ class NESAudioApp(App):
             self.oscilloscope_widget.update_waveform(wave)
 
         states = self.audio_engine.get_channel_states()
+        traces = self.audio_engine.get_channel_waveforms()
+        takeover = self.audio_engine.get_takeover()
+        theme = THEMES[self.theme_name]
         for name, widget in self.channel_widgets.items():
             st = states.get(name)
             if st is not None:
+                widget.update_trace(traces[name], theme.channel_styles[name], takeover == name)
                 widget.update_state(
                     st["frequency"],
                     st["volume"],
@@ -434,14 +550,24 @@ class NESAudioApp(App):
 
         playing_song = bool(self.music_player and self.music_player.is_playing())
         song_time = self.music_player.get_current_time() if self.music_player else 0.0
+        if self.viz_header:
+            song = self.music_player.current_song if self.music_player else None
+            pulse = (playing_song and song and self.music_player and not self.music_player.native
+                     and not self.music_player.is_paused() and (song_time * song.tempo / 60) % 1 < 0.20)
+            header = Text(self._viz_caption, "bold" if pulse else "dim", no_wrap=True)
+            for key, glyph in (("noise", "N"), ("dmc", "D")):
+                style = theme.channel_styles[key] if states[key]["level_meter"] > 0.06 else "dim"
+                header.append(f"  ●{glyph}", style)
+            self.viz_header.update(header)
 
         if self.piano_roll_widget and self.piano_roll_widget.display:
-            self.piano_roll_widget.update_state(song_time, playing_song, states)
+            show_score = bool(self.music_player and self.music_player.current_song
+                              and not self.music_player.native and (playing_song or not self.pressed_keys))
+            self.piano_roll_widget.update_state(song_time, show_score, states)
 
         # Auto-light keyboard keys to match notes currently playing during .nau playback!
         if self.keyboard_widget:
             if playing_song:
-                theme = THEMES.get(self.theme_name, THEMES["nes"])
                 lit: Dict[str, str] = {}
                 for cname in ("triangle", "pulse2", "pulse1"):
                     st = states.get(cname)
@@ -458,38 +584,17 @@ class NESAudioApp(App):
         self._update_transport_bar()
 
     def _update_transport_bar(self) -> None:
-        if not self.transport_label or not self.audio_engine:
+        if not self.transport_label or not self.audio_engine or not self.music_player:
             return
-
-        master_pct = int(round(self.audio_engine.get_master_volume() * 100))
-        region = self.audio_engine.get_region().upper()
-        speed = self.audio_engine.get_playback_speed()
-        tri_hw = " TRI:HW" if self.audio_engine.get_authentic_triangle() else ""
-        loop_badge = " [LOOP]" if self.loop_song else ""
-
-        if self.music_player and self.music_player.current_song:
-            info = self.music_player.get_song_info()
-            playing = self.music_player.is_playing()
-            paused = self.music_player.is_paused()
-            state_str = "⏸ PAUSED" if paused else ("▶ PLAYING" if playing else "■ STOPPED")
-            cur = self.music_player.get_current_time()
-            dur = self.music_player.get_duration()
-            progress = self.music_player.get_progress()
-            bar_len = 22
-            filled = int(round(bar_len * progress))
-            bar = "█" * filled + "░" * (bar_len - filled)
-            self.transport_label.update(
-                f"{state_str}{loop_badge}: {info['title']} — {info['composer']}\n"
-                f"[{bar}] {cur:5.1f}s/{dur:5.1f}s | {speed:.2f}x | {region}{tri_hw} | MVol:{master_pct:3d}%"
-            )
-        else:
-            mode_lbl = {"mono": "MONO", "poly": "POLY-3", "arp": "ARP 60Hz"}.get(
-                self.poly_mode, self.poly_mode.upper()
-            )
-            self.transport_label.update(
-                f"🎹 Live Mode{loop_badge} [{mode_lbl}] — Press B for Songs ({len(self._playlist)}) or I for Sequencer\n"
-                f"Region: {region}{tri_hw} | Speed: {speed:.2f}x | Master: {master_pct:3d}%  ([ / ] to adjust)"
-            )
+        engine = self.audio_engine
+        accent = THEMES[self.theme_name].channel_styles[self.current_channel]
+        self.transport_label.update_player(
+            self.music_player, len(self._playlist), self.loop_song, self._marker_a, accent
+        )
+        performing = bool(engine.get_takeover() or not self.music_player.is_playing())
+        details = (f"{engine.get_profile().upper()}  {engine.get_region().upper()}  "
+                   f"{engine.get_playback_speed():g}x  {engine.get_master_volume():.0%}")
+        self.mode_line.update_modes(performing, accent, details, self.is_recording)
 
     def update_info(self, message: str):
         """Update info status line."""
@@ -499,6 +604,40 @@ class NESAudioApp(App):
 
     def on_channel_selected(self, message: ChannelSelected) -> None:
         self.action_select_channel(message.channel_key)
+
+    def on_mode_line_select(self, message: ModeLine.Select) -> None:
+        if message.mode == "COMPOSE":
+            self.action_open_sequencer()
+        elif message.mode == "LISTEN":
+            if self.audio_engine and self.audio_engine.get_takeover():
+                self.action_takeover()
+            else:
+                self.action_open_song_browser()
+        elif self.audio_engine and self.audio_engine.is_song_playing():
+            if not self.audio_engine.get_takeover():
+                self.action_takeover()
+        else:
+            self.update_info("Live keyboard ready   1-5: select voice")
+
+    def on_transport_seek(self, message: Transport.Seek) -> None:
+        if self.music_player:
+            self.music_player.seek(message.seconds)
+
+    def on_piano_roll_widget_point(self, message: PianoRollWidget.Point) -> None:
+        if not self.music_player or not self.music_player.current_song:
+            return
+        if message.edit:
+            self._begin_audition()
+            self.push_screen(NoteEditor(self.music_player.current_song, self.current_channel,
+                                        message.seconds, message.pitch), self._on_sequencer_saved)
+        else:
+            self.music_player.seek(message.seconds)
+
+    def action_edit_current(self) -> None:
+        if self.music_player and self.music_player.current_song and not self.music_player.native:
+            self.on_piano_roll_widget_point(PianoRollWidget.Point(
+                self.music_player.get_current_time(), f"C{self.current_octave}", True
+            ))
 
     def on_transport_action(self, message: TransportAction) -> None:
         act = message.action
@@ -552,6 +691,13 @@ class NESAudioApp(App):
             return
 
         ch_name = self.current_channel
+        if self.audio_engine.is_song_playing():
+            if self.audio_engine.is_song_paused():
+                self.update_info("Resume playback before performing")
+                return
+            if self.audio_engine.get_takeover() != ch_name:
+                self.update_info("Enter: take over a .nau voice first")
+                return
         now = time.monotonic()
         prev = self.pressed_keys.get(key)
         prev_count = prev[2] if prev else 0
@@ -562,16 +708,20 @@ class NESAudioApp(App):
             self.pressed_keys[key] = (ch_name, now, prev_count + 1, float(period))
             status_msg = f"Playing: Noise period {period} | Channel: NOISE"
         elif ch_name == "dmc":
-            self.audio_engine.dmc_on()
+            kit = self.audio_engine.dmc_samples()
+            if not kit:
+                return
+            sample = kit[list(KEY_TO_NOTE).index(key) % len(kit)]
+            self.audio_engine.dmc_on(sample)
             self.pressed_keys[key] = (ch_name, now, prev_count + 1, 0.0)
-            status_msg = "Triggered: DMC sample"
+            status_msg = f"DMC / {sample}"
         else:
             note_name = KEY_TO_NOTE[key]
             octave = self.current_octave + (1 if key in ("k", "l", "o", "p") else 0)
             pitch = f"{note_name}{octave}"
             frequency = pitch_to_hz(pitch)
 
-            if self.poly_mode == "poly":
+            if self.poly_mode == "poly" and not self.audio_engine.get_takeover():
                 voice = self._allocate_poly_voice(key)
                 self.audio_engine.note_on(voice, frequency)
                 self.pressed_keys[key] = (voice, now, prev_count + 1, frequency)
@@ -604,10 +754,10 @@ class NESAudioApp(App):
 
     def _release_all_live_keys(self) -> None:
         """Release all tracked live keys and send note_off to every touched channel."""
-        if self.audio_engine:
-            self.audio_engine.set_arp_notes(self.current_channel, [])
         if not self.pressed_keys:
             return
+        if self.audio_engine and self.poly_mode == "arp" and self.current_channel in _POLY_VOICES:
+            self.audio_engine.set_arp_notes(self.current_channel, [])
         channels_to_silence = {entry[0] for entry in self.pressed_keys.values()}
         self.pressed_keys.clear()
         if self.keyboard_widget:
@@ -639,7 +789,7 @@ class NESAudioApp(App):
                 self.keyboard_widget.release_key(key)
 
         if self.audio_engine:
-            if self.poly_mode == "arp":
+            if self.poly_mode == "arp" and self.current_channel in _POLY_VOICES:
                 arp_freqs = sorted({
                     entry[3] for entry in self.pressed_keys.values() if entry[3] > 0.0
                 })
@@ -679,6 +829,8 @@ class NESAudioApp(App):
     def action_select_channel(self, channel: str):
         if channel != self.current_channel:
             self._release_all_live_keys()
+            if self.audio_engine and self.audio_engine.get_takeover():
+                self.audio_engine.set_takeover(channel)
         self.current_channel = channel
         self._refresh_selection_styles()
         self.update_info(f"Channel: {channel.upper()} selected | Octave: {self.current_octave}")
@@ -759,17 +911,79 @@ class NESAudioApp(App):
     def action_master_volume_up(self):
         self._adjust_master_volume(0.1)
 
-    def action_open_song_browser(self):
-        self._playlist = list_songs()
-        self.push_screen(SongBrowserScreen(self._playlist), self._on_song_chosen)
+    def _begin_audition(self) -> None:
+        if not self.music_player or not self.audio_engine or self._audition_state is not None:
+            return
+        self._release_all_live_keys()
+        player = self.music_player
+        self._audition_state = (player.is_playing(), player.is_paused(), player.get_current_time(),
+                                self.audio_engine.get_practice_loop())
+        self._advance_on_end = False
+        player.stop()
 
-    def _on_song_chosen(self, path: Optional[Path]) -> None:
+    def _end_audition(self, restore: bool = True, *, resume: bool = True) -> None:
+        if self._preview_timer:
+            self._preview_timer.stop()
+            self._preview_timer = None
+        if not self.music_player or not self.audio_engine or self._audition_state is None:
+            return
+        playing, paused, seconds, practice = self._audition_state
+        self._audition_state = None
+        if restore:
+            player = self.music_player
+            player.restore()
+            if practice:
+                self.audio_engine.set_practice_loop(*practice)
+            if playing and resume:
+                player.play(loop=self.loop_song)
+                self._advance_on_end = self._queue_mode
+                if paused:
+                    player.pause()
+            if player.current_song and seconds < player.get_duration():
+                player.seek(seconds)
+
+    def _audition(self, path: Path | None) -> str:
+        if not path or not self.audio_engine:
+            return "No song selected"
+        self._begin_audition()
+        if self._preview_timer:
+            self._preview_timer.stop()
+        try:
+            preview = MusicPlayer(self.audio_engine)
+            preview.load(str(path))
+            preview.play()
+            self._preview_timer = self.set_timer(8.0, preview.stop)
+            return f"Preview / {path.stem}   Enter Play   Esc Back"
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            self._end_audition()
+            return str(exc)
+
+    def action_open_song_browser(self):
+        shelf = SongBrowserScreen(list_songs(include_native=True),
+                                  preferences=self.preferences, preview=self._audition)
+
+        def chosen(path: Path | None) -> None:
+            self._save_preferences()
+            if path:
+                self._playlist = shelf.visible_songs.copy()
+                self._queue_mode = shelf.category == "Playlist"
+                self._on_song_chosen(path)
+            else:
+                self._end_audition()
+
+        self.push_screen(shelf, chosen)
+
+    def _on_song_chosen(self, path: Optional[Path], track: int = 1) -> None:
         if path is None or not self.music_player:
             return
         try:
             self._release_all_live_keys()
-            self.music_player.load(str(path))
+            self.music_player.load(str(path), track=track)
+            self._end_audition(restore=False)
             self.music_player.play(loop=self.loop_song)
+            self._marker_a = None
+            self._advance_on_end = self._queue_mode
+            self._refresh_selection_styles()
             if self.piano_roll_widget:
                 self.piano_roll_widget.set_song(self.music_player.current_song)
             resolved = path.resolve()
@@ -780,11 +994,18 @@ class NESAudioApp(App):
             info = self.music_player.get_song_info()
             self.update_info(f"Playing song: {info['title']} ({path.name})")
         except Exception as e:
+            self._end_audition()
             self.update_info(f"Failed to load {path.name}: {e}")
+
+    def action_native_track(self, delta: int) -> None:
+        player = self.music_player
+        if player and player.native and player.current_file:
+            index = (player.native.track - 1 + delta) % player.native.count
+            self._on_song_chosen(Path(player.current_file), index + 1)
 
     def action_prev_song(self):
         if not self._playlist:
-            self._playlist = list_songs()
+            self._playlist = list_songs(include_native=True)
         if not self._playlist:
             self.update_info("No songs found in music/")
             return
@@ -793,7 +1014,7 @@ class NESAudioApp(App):
 
     def action_next_song(self):
         if not self._playlist:
-            self._playlist = list_songs()
+            self._playlist = list_songs(include_native=True)
         if not self._playlist:
             self.update_info("No songs found in music/")
             return
@@ -816,10 +1037,13 @@ class NESAudioApp(App):
         else:
             self._release_all_live_keys()
             self.music_player.play(loop=self.loop_song)
+            self._advance_on_end = self._queue_mode
             self.update_info(f"Playing song: {self.music_player.current_song.title}")
 
     def action_stop_playback(self):
+        self._advance_on_end = False
         if self.music_player and self.music_player.is_playing():
+            self._release_all_live_keys()
             self.music_player.stop()
             self.update_info("Playback stopped — Live Mode")
 
@@ -848,6 +1072,42 @@ class NESAudioApp(App):
             self.music_player.set_loop(self.loop_song)
         self.update_info(f"Loop: {'ON' if self.loop_song else 'OFF'}")
 
+    def action_takeover(self) -> None:
+        if not self.audio_engine or not self.music_player:
+            return
+        if not self.music_player.is_playing() or self.music_player.native:
+            self.update_info("Play a .nau score to take over a channel")
+            return
+        self._release_all_live_keys()
+        name = None if self.audio_engine.get_takeover() else self.current_channel
+        self.audio_engine.set_takeover(name)
+        if name:
+            self.viz_mode = "piano_roll"
+            self._apply_visualizer_mode(self.viz_mode)
+        self.update_info(f"Your part: {name}   Enter: return to score" if name else "Score restored")
+
+    def action_mark_a(self) -> None:
+        if self.audio_engine and self.music_player and self.music_player.current_song:
+            self.audio_engine.set_practice_loop()
+            self._marker_a = self.music_player.get_current_time()
+            self.update_info(f"A: {self._marker_a:.2f}s   Ctrl+B: set end")
+
+    def action_mark_b(self) -> None:
+        if not self.music_player or not self.audio_engine or self._marker_a is None:
+            self.update_info("Set A with Ctrl+A first")
+            return
+        try:
+            self.audio_engine.set_practice_loop(self._marker_a, self.music_player.get_current_time())
+            self.update_info("Practice loop active   Ctrl+L: clear")
+        except ValueError as exc:
+            self.update_info(str(exc))
+
+    def action_clear_markers(self) -> None:
+        self._marker_a = None
+        if self.audio_engine:
+            self.audio_engine.set_practice_loop()
+        self.update_info("Practice loop cleared")
+
     def action_speed_down(self):
         if not self.audio_engine:
             return
@@ -870,6 +1130,9 @@ class NESAudioApp(App):
     def action_toggle_authentic_triangle(self):
         if not self.audio_engine:
             return
+        if self.audio_engine.get_profile() == "authentic":
+            self.update_info("Authentic profile fixes the triangle at hardware volume")
+            return
         nxt = not self.audio_engine.get_authentic_triangle()
         self.audio_engine.set_authentic_triangle(nxt)
         self.update_info(f"Authentic Hardware Triangle (fixed DAC 15): {'ON' if nxt else 'OFF'}")
@@ -887,19 +1150,53 @@ class NESAudioApp(App):
         self._apply_visualizer_mode(self.viz_mode)
         self.update_info(f"Visualizer: {self.viz_mode.replace('_', ' ').title()}")
 
+    def action_fullscreen(self) -> None:
+        self.focus_viz = not self.focus_viz
+        self.screen.set_class(self.focus_viz, "focus-viz")
+
+    def action_exit_view(self) -> None:
+        if self.focus_viz:
+            self.action_fullscreen()
+        else:
+            self.exit()
+
+    def action_crt(self) -> None:
+        self.crt = not self.crt
+        self._apply_visualizer_mode(self.viz_mode)
+
+    def action_mixer(self) -> None:
+        if self.audio_engine:
+            self.push_screen(MixerScreen(self.audio_engine))
+
+    def action_instrument(self) -> None:
+        if not self.audio_engine:
+            return
+        self._begin_audition()
+
+        def chosen(patch: Instrument | None) -> None:
+            self._end_audition()
+            if patch and self.audio_engine:
+                self._patch = patch
+                self.audio_engine.set_live_instrument(patch)
+                self.update_info("Custom instrument selected for live notes")
+
+        self.push_screen(InstrumentScreen(self.audio_engine, self._patch), chosen)
+
     def action_open_sequencer(self):
-        self._release_all_live_keys()
-        if self.music_player and self.music_player.is_playing():
-            self.music_player.stop()
+        self._begin_audition()
         self.push_screen(
-            StepSequencerScreen(audio_engine=self.audio_engine),
+            StepSequencerScreen(audio_engine=self.audio_engine,
+                                song=self.music_player.current_song if self.music_player else None),
             self._on_sequencer_saved,
         )
 
     def _on_sequencer_saved(self, saved_path: Optional[Path]) -> None:
         if saved_path is not None:
-            self._playlist = list_songs()
+            self._queue_mode = False
+            self._playlist = list_songs(include_native=True)
             self._on_song_chosen(saved_path)
+        else:
+            self._end_audition(resume=False)
 
     def action_open_help(self):
         self.push_screen(HelpScreen())
@@ -909,20 +1206,27 @@ class NESAudioApp(App):
             return
 
         if self.is_recording:
-            filepath = self.audio_engine.stop_recording()
             self.is_recording = False
-            self.update_info(f"Recording saved: {filepath}")
+            try:
+                filepath = self.audio_engine.stop_recording()
+                self.update_info(f"Recording saved: {filepath}" if filepath else "No audio recorded")
+            except OSError as exc:
+                self.update_info(f"Recording failed: {exc}")
         else:
             self.audio_engine.start_recording()
             self.is_recording = True
             self.update_info("Recording started...")
 
     def action_trigger_effect(self, effect_name: str):
+        if self.audio_engine and self.audio_engine.is_song_playing():
+            self.update_info("Sound effects are available in live play (0 to stop song)")
+            return
         if self.preset_manager:
             if self.preset_manager.trigger(effect_name):
                 self.update_info(f"Effect: {effect_name}")
 
     def on_unmount(self) -> None:
         self._release_all_live_keys()
+        self._save_preferences()
         if self.audio_engine:
             self.audio_engine.stop()

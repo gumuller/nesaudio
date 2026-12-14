@@ -1,0 +1,52 @@
+title: "Iron Fortress / Pistons"
+composer: NESAUDIO
+genre: Thrash Metal
+tempo: 180
+loop_start_beat: 8
+tracker:
+  order: [Forge, Hammer,
+          Rivet, Rivet, Steel, Anvil, Rivet, Steel, Rivet, Hammer,
+          Wall, Rampart, Wall, Rampart, Wall, Rampart, Steel, Hammer,
+          Rivet, Rivet, Steel, Anvil, Rivet, Steel, Rivet, Hammer,
+          Forge, Forge, Anvil, Anvil, Breach, Steel, Breach, Hammer,
+          Wall, Rampart, Wall, Rampart, Wall, Breach, Steel, Hammer,
+          Rivet, Rivet, Steel, Anvil, Rivet, Steel, Forge, Hammer]
+  patterns:
+    Forge:
+      noise: "10 . . . 4 . . . 10 . . . 4 . 8 ."
+      dmc: "kick . tom . . . clap . kick . tom . . . clap ."
+      pulse2: "E3:pluck . . . . . . . E3:pluck . . . . . . ."
+    Rivet: &riff
+      pulse1: "E4 . E4 E4 G4 . E4 . F#4 . E4 E4 D#4 . E4 ."
+      pulse2: "B3 . B3 B3 D4 . B3 . C#4 . B3 B3 A#3 . B3 ."
+      triangle: "E2 . E2 E2 G2 . E2 . F#2 . E2 E2 D#2 . E2 ."
+      noise: "2 . 2 . 5 . 3 . 2 3 2 . 5 . 3 ."
+      dmc: "kick . kick kick snare . kick . kick . kick kick snare . kick ."
+    Steel:
+      <<: *riff
+      pulse1: "D4 C#4 C4 B3 D4 C#4 C4 B3 E4 . . E4 G4 - F#4 ."
+      pulse2: "A3 - G3 - A3 - G3 - B3 . . B3 D4 - C#4 ."
+      triangle: "D2 C#2 C2 B1 D2 C#2 C2 B1 E2 . . E2 G2 - F#2 ."
+    Anvil:
+      <<: *riff
+      pulse1: "C4:brass - . . C4 . . . D4:brass - . . E4 . . ."
+      pulse2: "G3 - . . G3 . . . A3 - . . B3 . . ."
+      triangle: "C2 - . C2 C2 . G2 . D2 - . D2 E2 . B2 ."
+      dmc: "kick . . . tom . . . snare . . kick tom . . ."
+    Hammer:
+      <<: *riff
+      pulse1: "B3 - - - B3 D4 E4 F#4 G4 . F#4 . E4 . . ."
+      dmc: "kick . kick . snare . kick . tom snare tom snare kick kick kick ."
+    Wall: &wall
+      <<: *riff
+      pulse1: "E5:lead - - - D5 . C5 . B4 - C5 - G4:lead - - -"
+      pulse2: "G4 . C5 . E5 . C5 . G4 . B4 . D5 . B4 ."
+      triangle: "C2 . C2 C3 C2 . G2 . G2 . G2 D3 G2 . D3 ."
+    Rampart:
+      <<: *wall
+      pulse1: "A4:brass - D5 - F#5 - A5 - G5:lead - - - F#5 - E5 ."
+      pulse2: "F#4 . A4 . D5 . A4 . B4 . G4 . E4 . B3 ."
+      triangle: "D2 . D2 D3 F#2 . A2 . E2 . E2 B2 E2 . B2 ."
+    Breach:
+      <<: *riff
+      pulse1: "E5 E4 G4 B4 D5 E5 F#5 G5 B5 G5 E5 D5 E5:lead:slide - - ."

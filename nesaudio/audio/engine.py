@@ -3,14 +3,20 @@ Main audio engine with sounddevice integration
 """
 
 import logging
+import math
 import threading
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 import numpy as np
 
 from ..config import BUFFER_SIZE, SAMPLE_RATE
-from .channels import ChannelManager
-from .mixer import Mixer
+from ..music.instruments import Instrument
+from ..music.native import NativeTrack
+from ..music.parser import SampleDefinition, Song
+from .apu import decode_dpcm
+from .channels import ChannelManager, PulseChannel, TriangleChannel
+from .drums import drum_bank
+from .mixer import PROFILES, Mixer
 from .recorder import Recorder
 from .scheduler import EventScheduler, SFXScheduler, SFXStep
 from .spectrum import SpectrumAnalyzer
@@ -29,6 +35,8 @@ class AudioEngine:
 
     def __init__(self, sample_rate: int = SAMPLE_RATE, buffer_size: int = BUFFER_SIZE,
                  region: str = "ntsc", authentic_triangle: bool = False):
+        if sample_rate <= 0 or buffer_size <= 0:
+            raise ValueError("Sample rate and block size must be positive")
         self.sample_rate = sample_rate
         self.buffer_size = buffer_size
 
@@ -39,6 +47,14 @@ class AudioEngine:
         self.mixer = Mixer(master_volume=0.7, sample_rate=sample_rate)
         self.spectrum = SpectrumAnalyzer(sample_rate)
         self.recorder = Recorder(sample_rate)
+        self._song: Song | None = None
+        self._native: NativeTrack | None = None
+        self._practice: tuple[float, float] | None = None
+        self._pending_seek: float | None = None
+        self._takeover: str | None = None
+        self._live_instrument: Instrument | None = None
+        self._triangle_preference = authentic_triangle
+        self.channels.dmc.sample_bank.update(drum_bank(sample_rate, region))
 
         # Sample-accurate song playback & SFX (driven from the audio callback).
         self.scheduler = EventScheduler(sample_rate)
@@ -49,6 +65,7 @@ class AudioEngine:
 
         # Oscilloscope ring buffer & per-channel VU peak meters.
         self._wave_buf = np.zeros(2048, dtype=np.float32)
+        self._traces = {name: np.zeros(256, dtype=np.float32) for name in _CHANNEL_NAMES}
         self._channel_levels: Dict[str, float] = {name: 0.0 for name in _CHANNEL_NAMES}
 
         # Solo state tracking.
@@ -76,12 +93,17 @@ class AudioEngine:
 
         try:
             # Importing sounddevice initializes PortAudio; offline paths do not need it.
-            from sounddevice import OutputStream
+            import sounddevice as sd
 
-            self.stream = OutputStream(
+            try:
+                sd.check_output_settings(samplerate=self.sample_rate, channels=2, dtype="float32")
+                outputs = 2
+            except sd.PortAudioError:
+                outputs = 1
+            self.stream = sd.OutputStream(
                 samplerate=self.sample_rate,
                 blocksize=self.buffer_size,
-                channels=1,  # Mono
+                channels=outputs,
                 dtype=np.float32,
                 callback=self._audio_callback,
             )
@@ -121,39 +143,38 @@ class AudioEngine:
                 else:
                     mixed = self._render_freeplay_block(frames)
 
-                # Ensure mixed output is exactly frames length
-                if len(mixed) > frames:
-                    mixed = mixed[:frames]
-                elif len(mixed) < frames:
-                    mixed = np.pad(mixed, (0, frames - len(mixed)))
-
-                # Update oscilloscope ring buffer (zero-allocation shift)
-                n = len(mixed)
-                if n >= len(self._wave_buf):
-                    self._wave_buf[:] = mixed[-len(self._wave_buf):]
-                elif n > 0:
-                    self._wave_buf[:-n] = self._wave_buf[n:]
-                    self._wave_buf[-n:] = mixed
-
-                # Update spectrum analyzer
-                self.spectrum.update(mixed)
+                mono = mixed if mixed.ndim == 1 else mixed.mean(axis=1)
+                self._push_wave(self._wave_buf, mono)
+                self.spectrum.update(mono)
 
                 # Record if enabled
                 if self.recorder.is_recording:
                     self.recorder.write(mixed)
 
                 # Output
-                outdata[:, 0] = mixed
+                outdata[:] = mixed if mixed.ndim == 2 and outdata.shape[1] == 2 else mono[:, None]
 
         except Exception as e:
             logger.exception("Error in audio callback: %s", e)
             outdata.fill(0)
+
+    @staticmethod
+    def _push_wave(target: np.ndarray, samples: np.ndarray) -> None:
+        n = min(len(target), len(samples))
+        if n:
+            target[:-n] = target[n:]
+            target[-n:] = samples[-n:]
+
+    def get_channel_waveforms(self) -> dict[str, np.ndarray]:
+        with self.lock:
+            return {name: trace.copy() for name, trace in self._traces.items()}
 
     def _update_channel_meters(self, buffers: List[np.ndarray]):
         """Update per-channel peak VU meters (normalized to 0.0..1.0)."""
         for name, buf in zip(_CHANNEL_NAMES, buffers):
             if len(buf) > 0:
                 scale = 127.0 if name == "dmc" else 15.0
+                self._push_wave(self._traces[name], buf[-256:] / scale)
                 peak = min(1.0, float(np.max(np.abs(buf))) / scale)
             else:
                 peak = 0.0
@@ -161,102 +182,89 @@ class AudioEngine:
 
     def _render_freeplay_block(self, frames: int) -> np.ndarray:
         """Render a block in interactive (keyboard/effects/arpeggiator) mode."""
-        # Tick 60 Hz chiptune arpeggiator when 2+ chord notes are held.
-        if len(self._arp_frequencies) >= 2:
-            channel_buffers = {name: np.zeros(frames, dtype=np.float32) for name in _CHANNEL_NAMES}
-            written = 0
-            arp_ch = self.channels.get_channel(self._arp_channel)
-            while written < frames:
-                until_tick = max(1, int(round(self._arp_step_samples - self._arp_accum)))
-                segment = min(frames - written, until_tick)
-                if self.sfx_scheduler.has_pending:
-                    self.sfx_scheduler.apply_due(self._live_sample_clock + written, self.channels)
-                for ch, name in zip(self.channels.channels, _CHANNEL_NAMES):
-                    channel_buffers[name][written:written + segment] = ch.generate(segment)
-                written += segment
-                self._arp_accum += segment
-                if self._arp_accum >= self._arp_step_samples and arp_ch and hasattr(arp_ch, "set_frequency"):
-                    self._arp_accum -= self._arp_step_samples
-                    self._arp_index = (self._arp_index + 1) % len(self._arp_frequencies)
-                    arp_ch.set_frequency(self._arp_frequencies[self._arp_index])
-            self._live_sample_clock += frames
-            buf_list = [channel_buffers[name] for name in _CHANNEL_NAMES]
-            self._update_channel_meters(buf_list)
-            return self.mixer.mix(buf_list, _CHANNEL_NAMES)
-
-        if not self.sfx_scheduler.has_pending:
-            outputs = [ch.generate(frames) for ch in self.channels.channels]
-            self._live_sample_clock += frames
-            self._update_channel_meters(outputs)
-            return self.mixer.mix(outputs, _CHANNEL_NAMES)
-
-        channel_buffers = {name: np.zeros(frames, dtype=np.float32) for name in _CHANNEL_NAMES}
-        block_start = self._live_sample_clock
-        cursor = block_start
-        written = 0
-
-        while written < frames:
-            self.sfx_scheduler.apply_due(cursor, self.channels)
-
-            next_sample = self.sfx_scheduler.peek_next_sample()
-            if next_sample is None or next_sample >= block_start + frames:
-                segment = frames - written
-            else:
-                segment = min(frames - written, max(1, next_sample - cursor))
-
-            for channel, name in zip(self.channels.channels, _CHANNEL_NAMES):
-                channel_buffers[name][written:written + segment] = channel.generate(segment)
-
-            cursor += segment
-            written += segment
-
+        mixed = self._render_channels(frames, self._live_sample_clock, song=False)
         self._live_sample_clock += frames
-        buf_list = [channel_buffers[name] for name in _CHANNEL_NAMES]
-        self._update_channel_meters(buf_list)
-        return self.mixer.mix(buf_list, _CHANNEL_NAMES)
+        return mixed
+
+    def _render_channels(self, frames: int, start: int, *, song: bool) -> np.ndarray:
+        arp = len(self._arp_frequencies) >= 2
+        if not song and not arp and not self.sfx_scheduler.has_pending:
+            outputs = [ch.generate(frames) for ch in self.channels.channels]
+        else:
+            outputs = [np.empty(frames, dtype=np.float32) for _ in _CHANNEL_NAMES]
+            written = 0
+            while written < frames:
+                cursor = start + written
+                if song:
+                    self.scheduler.apply_due(cursor, self.channels, self._takeover)
+                    due = self.scheduler.peek_next_sample()
+                else:
+                    self.sfx_scheduler.apply_due(cursor, self.channels)
+                    due = self.sfx_scheduler.peek_next_sample()
+                count = frames - written
+                if due is not None:
+                    count = min(count, due - cursor)
+                if arp:
+                    count = min(count, max(1, round(self._arp_step_samples - self._arp_accum)))
+                for channel, buf in zip(self.channels.channels, outputs):
+                    buf[written:written + count] = channel.generate(count)
+                written += count
+                if arp:
+                    self._arp_accum += count
+                    if self._arp_accum >= self._arp_step_samples:
+                        self._arp_accum -= self._arp_step_samples
+                        self._arp_index = (self._arp_index + 1) % len(self._arp_frequencies)
+                        ch = self.channels.get_channel(self._arp_channel)
+                        if ch and hasattr(ch, "set_frequency"):
+                            ch.set_frequency(self._arp_frequencies[self._arp_index])
+        self._update_channel_meters(outputs)
+        return self.mixer.mix(outputs, _CHANNEL_NAMES)
+
+    def _loop_bounds(self) -> tuple[int, int]:
+        if self._practice:
+            factor = self.sample_rate / self.scheduler.speed
+            return round(self._practice[0] * factor), round(self._practice[1] * factor)
+        if self.scheduler.loop:
+            return self.scheduler.loop_start_sample, self.scheduler.song_samples
+        return self.scheduler.total_samples, self.scheduler.total_samples
+
+    def _position_song(self, sample: int, *, reset_filters: bool = True) -> None:
+        self.sample_position = sample
+        self.channels.reset_all(preserve=self._takeover)
+        self.scheduler.seek(sample)
+        if reset_filters:
+            self.mixer.reset()
+        if self._native:
+            self._native.seek(sample / self.sample_rate, self.scheduler.speed)
+        else:
+            self.scheduler.restore_active(sample, self.channels, skip=self._takeover)
 
     def _render_song_block(self, frames: int) -> np.ndarray:
-        """
-        Render a block during song playback, splitting it at event boundaries so
-        every note onset lands on its exact sample.
-        """
-        outputs = {name: np.zeros(frames, dtype=np.float32) for name in _CHANNEL_NAMES}
-        block_start = self.sample_position
-        cursor = block_start
-        written = 0
-
-        while written < frames:
-            self.scheduler.apply_due(cursor, self.channels)
-
-            next_sample = self.scheduler.peek_next_sample()
-            if next_sample is None or next_sample >= block_start + frames:
-                segment = frames - written
-            else:
-                segment = min(frames - written, max(1, next_sample - cursor))
-
-            for channel, name in zip(self.channels.channels, _CHANNEL_NAMES):
-                outputs[name][written:written + segment] = channel.generate(segment)
-
-            cursor += segment
-            written += segment
-
-        buf_list = [outputs[name] for name in _CHANNEL_NAMES]
-        self._update_channel_meters(buf_list)
-        mixed = self.mixer.mix(buf_list, _CHANNEL_NAMES)
-        self.sample_position += frames
-
-        # End-of-song / loop handling at block granularity.
-        if self.sample_position >= self.scheduler.total_samples:
-            if self.scheduler.loop:
-                loop_pos = self.scheduler.loop_start_sample
-                self.sample_position = loop_pos
-                self.scheduler.seek(loop_pos)
-                self.channels.reset_all()
-                self.mixer.reset()
-            else:
-                self.scheduler.stop()
-
-        return mixed
+        """Consume the remainder of a split callback on the next loop iteration."""
+        start, end = self._loop_bounds()
+        chunks = []
+        remaining = frames
+        while remaining:
+            count = min(remaining, end - self.sample_position)
+            if count > 0:
+                if self._native:
+                    mask = sum(1 << i for i, ch in enumerate(self.channels.channels) if not ch.enabled)
+                    mixed = self.mixer.mix_native(self._native.render(count, mask))
+                else:
+                    mixed = self._render_channels(count, self.sample_position, song=True)
+                chunks.append(mixed)
+                self.sample_position += count
+                remaining -= count
+            if self.sample_position >= end:
+                if start < end:
+                    self._position_song(start, reset_filters=False)
+                else:
+                    self.stop_song()
+                    if remaining:
+                        shape = (remaining, 2) if self.mixer.profile == "studio" else (remaining,)
+                        chunks.append(np.zeros(shape, dtype=np.float32))
+                    break
+        return chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
 
     # -- Thread-safe live channel & SFX control ----------------------------
 
@@ -264,11 +272,26 @@ class AudioEngine:
         """Play a note on a pitched channel (thread-safe)."""
         with self.lock:
             channel = self.channels.get_channel(channel_name)
-            if channel and hasattr(channel, "set_frequency"):
+            if isinstance(channel, (PulseChannel, TriangleChannel)):
                 if hasattr(channel, "sweep"):
                     channel.sweep.reset()
+                channel.clear_modulation()
                 channel.set_decay(None)
+                channel.set_instrument(self._live_instrument)
                 channel.set_frequency(frequency)
+
+    def set_live_instrument(self, instrument: Instrument | None) -> None:
+        with self.lock:
+            self._live_instrument = instrument
+
+    def instrument_preview(self, instrument: Instrument, tick: int = 0) -> np.ndarray:
+        """Render a short A4 on an isolated voice, never on the playback channels."""
+        voice = PulseChannel(self.sample_rate, region=self.get_region())
+        voice.set_instrument(instrument)
+        voice.set_frequency(440.0)
+        frame = self.sample_rate / (50 if voice.region == "pal" else 60)
+        samples = voice.generate(round((tick + 1) * frame))[-256:]
+        return (samples - samples.mean()) / 7.5
 
     def noise_on(self, period: int, mode: Optional[str] = None,
                  duration: Optional[float] = None):
@@ -284,7 +307,13 @@ class AudioEngine:
     def dmc_on(self, sample_id: Optional[str] = None, duration: Optional[float] = None):
         """Trigger the DMC channel (thread-safe)."""
         with self.lock:
+            if not sample_id and self.channels.dmc.sample_data is None:
+                sample_id = next(iter(self.channels.dmc.sample_bank), None)
             self.channels.dmc.trigger(sample_id=sample_id, duration=duration)
+
+    def dmc_samples(self) -> tuple[str, ...]:
+        with self.lock:
+            return tuple(self.channels.dmc.sample_bank)
 
     def note_off(self, channel_name: str):
         """Release the current note on ``channel_name`` (thread-safe)."""
@@ -296,14 +325,20 @@ class AudioEngine:
     def trigger_sfx(self, steps: List[SFXStep]):
         """Schedule sample-accurate sound-effect steps inside the audio thread."""
         with self.lock:
-            self.sfx_scheduler.schedule(steps, self._live_sample_clock, self.channels)
+            if not self.scheduler.playing:
+                self.sfx_scheduler.schedule(steps, self._live_sample_clock, self.channels)
 
     def set_channel_enabled(self, channel_name: str, enabled: bool):
         """Enable or mute an individual channel (thread-safe)."""
         with self.lock:
             channel = self.channels.get_channel(channel_name)
             if channel:
+                was_enabled = channel.enabled
                 channel.set_enabled(enabled)
+                if enabled and not was_enabled and self.scheduler.playing:
+                    self.scheduler.restore_active(
+                        self.sample_position, self.channels, only=channel_name, skip=self._takeover
+                    )
 
     def set_channel_duty_cycle(self, channel_name: str, duty_cycle: float):
         """Set pulse duty cycle (thread-safe)."""
@@ -334,8 +369,10 @@ class AudioEngine:
                 return
             if not self._arp_frequencies:
                 ch.note_off()
-            elif hasattr(ch, "set_frequency"):
+            elif isinstance(ch, (PulseChannel, TriangleChannel)):
+                ch.clear_modulation()
                 ch.set_decay(None)
+                ch.set_instrument(self._live_instrument)
                 ch.set_frequency(self._arp_frequencies[0])
 
     def toggle_solo(self, channel_name: str) -> Optional[str]:
@@ -343,9 +380,7 @@ class AudioEngine:
         with self.lock:
             if self._solo_channel == channel_name:
                 for name, was_enabled in self._pre_solo_enabled.items():
-                    ch = self.channels.get_channel(name)
-                    if ch:
-                        ch.set_enabled(was_enabled)
+                    self.set_channel_enabled(name, was_enabled)
                 self._solo_channel = None
                 self._pre_solo_enabled.clear()
                 return None
@@ -356,8 +391,8 @@ class AudioEngine:
                     for name, ch in zip(_CHANNEL_NAMES, self.channels.channels)
                 }
             self._solo_channel = channel_name
-            for name, ch in zip(_CHANNEL_NAMES, self.channels.channels):
-                ch.set_enabled(name == channel_name)
+            for name in _CHANNEL_NAMES:
+                self.set_channel_enabled(name, name == channel_name)
             return self._solo_channel
 
     def set_region(self, region: str):
@@ -372,7 +407,8 @@ class AudioEngine:
     def set_authentic_triangle(self, enabled: bool):
         """Toggle strict hardware triangle volume (fixed DAC 15 when True)."""
         with self.lock:
-            self.channels.triangle.authentic_volume = bool(enabled)
+            self._triangle_preference = bool(enabled)
+            self.channels.triangle.authentic_volume = enabled or self.mixer.profile == "authentic"
 
     def get_authentic_triangle(self) -> bool:
         with self.lock:
@@ -422,33 +458,148 @@ class AudioEngine:
         with self.lock:
             return self.mixer.master_volume
 
+    def set_profile(self, profile: str) -> None:
+        if profile not in PROFILES:
+            raise ValueError(f"Unknown profile: {profile}")
+        with self.lock:
+            self.mixer.profile = profile
+            strict = profile == "authentic"
+            self.channels.triangle.authentic_volume = strict or self._triangle_preference
+            self.channels.set_strict(strict)
+            self.mixer.reset()
+            if self._song and not self._native:
+                self.scheduler.load_song(self._song, strict=strict)
+                if self.scheduler.playing:
+                    self._position_song(self.sample_position)
+
+    def get_profile(self) -> str:
+        with self.lock:
+            return self.mixer.profile
+
+    def set_studio_control(self, name: str, value: float) -> None:
+        with self.lock:
+            stage = self.mixer.studio
+            if name in stage.pan:
+                stage.pan[name] = max(-1.0, min(1.0, value))
+            elif name in ("bass", "treble"):
+                setattr(stage, name, max(-12.0, min(12.0, value)))
+            elif name in ("delay", "reverb"):
+                setattr(stage, name, max(0.0, min(1.0, value)))
+            else:
+                raise ValueError(f"Unknown studio control: {name}")
+
+    def studio_controls(self) -> dict[str, float]:
+        with self.lock:
+            stage = self.mixer.studio
+            return {**stage.pan, "bass": stage.bass, "treble": stage.treble,
+                    "delay": stage.delay, "reverb": stage.reverb}
+
     # -- Song playback control ---------------------------------------------
 
-    def load_song(self, song):
-        """Load a parsed Song for sample-accurate playback."""
+    def load_song(self, song: Song, native: NativeTrack | None = None):
+        """Prepare samples before atomically installing a new score."""
+        samples = {}
+        for key, payload in song.samples.items():
+            if isinstance(payload, SampleDefinition) and payload.dpcm_bytes is not None:
+                samples[key] = decode_dpcm(
+                    payload.dpcm_bytes, payload.initial_level, payload.rate_index,
+                    self.sample_rate, song.region,
+                )
+            else:
+                samples[key] = np.asarray(payload, dtype=np.float32)
+        kit = drum_bank(self.sample_rate, song.region)
         with self.lock:
-            self.sfx_scheduler.clear()
-            if hasattr(song, "region"):
-                self.channels.set_region(song.region)
-            self.scheduler.load_song(song)
+            self.stop_song()
+            self._song, self._native = song, native
+            self._practice = None
+            self._solo_channel = None
+            self._pre_solo_enabled.clear()
+            self.sfx_scheduler.clear(self.channels)
+            self.channels.set_region(song.region)
+            for name, ch in zip(_CHANNEL_NAMES, self.channels.channels):
+                data = song.channels.get(name)
+                ch.set_enabled(data.enabled if data else True)
+                ch.set_volume(data.volume if data else 0.8)
+                if hasattr(ch, "set_duty_cycle"):
+                    ch.set_duty_cycle(data.duty_cycle if data else 0.5)
+                if hasattr(ch, "set_mode"):
+                    ch.set_mode(data.mode if data else "random")
+            dmc = self.channels.dmc
+            dmc.clear_samples()
+            dmc.sample_bank.update(samples)
+            for key, pcm in kit.items():
+                dmc.sample_bank.setdefault(key, pcm)
+            self.scheduler.load_song(
+                song, strict=self.mixer.profile == "authentic", native=native is not None
+            )
             self.sample_position = 0
 
     def play_song(self, loop: bool = False):
         """Start song playback from the beginning."""
         with self.lock:
-            self.sfx_scheduler.clear()
-            self.channels.reset_all()
-            self.mixer.reset()
-            self.sample_position = 0
+            self.sfx_scheduler.clear(self.channels)
+            self._arp_frequencies.clear()
+            self._takeover = None
             self.paused = False
             self.scheduler.start(loop)
+            initial = self._loop_bounds()[0] if self._practice else 0
+            if self._pending_seek is not None and not self._practice:
+                initial = round(self._pending_seek * self.sample_rate / self.scheduler.speed)
+            self._pending_seek = None
+            self._position_song(initial)
 
     def stop_song(self):
         """Stop song playback and silence all channels."""
         with self.lock:
             self.scheduler.stop()
             self.paused = False
+            self._pending_seek = None
+            self._takeover = None
+            self._arp_frequencies.clear()
             self.channels.reset_all()
+            self.mixer.reset()
+            for name in _CHANNEL_NAMES:
+                self._traces[name].fill(0)
+                self._channel_levels[name] = 0.0
+
+    def set_takeover(self, name: str | None) -> None:
+        """Route one score channel to the keyboard without disturbing the others."""
+        with self.lock:
+            if name is not None and (
+                name not in _CHANNEL_NAMES or self._native or not self.scheduler.playing
+            ):
+                raise ValueError("Channel takeover requires a playing .nau song")
+            previous = self._takeover
+            if previous == name:
+                return
+            self._arp_frequencies.clear()
+            if previous:
+                self.channels.reset_all(only=previous)
+                self.scheduler.restore_active(self.sample_position, self.channels, only=previous)
+            self._takeover = name
+            if name:
+                self.channels.reset_all(only=name)
+
+    def get_takeover(self) -> str | None:
+        with self.lock:
+            return self._takeover
+
+    def set_practice_loop(self, start: float | None = None, end: float | None = None) -> None:
+        """Loop a logical [A, B) range independently of the song's own loop."""
+        with self.lock:
+            if start is None and end is None:
+                self._practice = None
+                return
+            if (start is None or end is None or not self._song or
+                    not 0 <= start < end <= self._song.duration or end - start < 0.01):
+                raise ValueError("Set A before B, at least 10 ms apart within this track")
+            self._practice = start, end
+            if self.scheduler.playing:
+                self._position_song(self._loop_bounds()[0])
+
+    def get_practice_loop(self) -> tuple[float, float] | None:
+        with self.lock:
+            return self._practice
 
     def pause_song(self):
         with self.lock:
@@ -461,14 +612,17 @@ class AudioEngine:
     def seek_song(self, seconds: float):
         """Seek song playback to logical song position ``seconds``."""
         with self.lock:
-            speed = self.scheduler.speed if self.scheduler.speed > 0 else 1.0
-            target = max(
-                0,
-                min(int(round((seconds / speed) * self.sample_rate)), self.scheduler.total_samples),
-            )
-            self.sample_position = target
-            self.channels.reset_all()
-            self.scheduler.seek(target)
+            target = max(0, min(round(seconds / self.scheduler.speed * self.sample_rate),
+                                self.scheduler.song_samples))
+            if self._practice:
+                a, b = self._loop_bounds()
+                target = max(a, min(target, b - 1))
+            if self.scheduler.playing:
+                self._position_song(target)
+            else:
+                self.sample_position = target
+                self.scheduler.seek(target)
+                self._pending_seek = self.get_song_time()
 
     def set_song_loop(self, loop: bool):
         with self.lock:
@@ -477,6 +631,8 @@ class AudioEngine:
     def set_playback_speed(self, speed: float) -> float:
         """Adjust song tempo multiplier (0.5x..2.0x) live without changing pitch."""
         with self.lock:
+            if not math.isfinite(speed):
+                raise ValueError("Speed must be finite")
             old_speed = self.scheduler.speed
             self.scheduler.set_speed(speed)
             new_speed = self.scheduler.speed
@@ -485,7 +641,10 @@ class AudioEngine:
                     self.scheduler.total_samples,
                     int(round(self.sample_position * (old_speed / new_speed))),
                 )
-                self.scheduler.seek(self.sample_position)
+                if self.scheduler.playing and new_speed != old_speed:
+                    self._position_song(self.sample_position)
+                else:
+                    self.scheduler.seek(self.sample_position)
             return new_speed
 
     def get_playback_speed(self) -> float:
@@ -503,13 +662,14 @@ class AudioEngine:
     def get_song_time(self) -> float:
         """Return logical song position in seconds (scaled back to 1.0x timeline)."""
         with self.lock:
-            return (self.sample_position / self.sample_rate) * self.scheduler.speed
+            seconds = (self.sample_position / self.sample_rate) * self.scheduler.speed
+            return min(seconds, self._song.duration) if self._song else seconds
 
     def get_song_progress(self) -> float:
         with self.lock:
-            if self.scheduler.total_samples <= 0:
+            if self.scheduler.song_samples <= 0:
                 return 0.0
-            return min(self.sample_position / self.scheduler.total_samples, 1.0)
+            return min(self.sample_position / self.scheduler.song_samples, 1.0)
 
     def get_spectrum_data(self, num_bins: int = 32) -> np.ndarray:
         """Get current spectrum data for visualization."""
@@ -538,6 +698,8 @@ class AudioEngine:
 
     def set_master_volume(self, volume: float):
         """Set master output volume."""
+        if not math.isfinite(volume):
+            raise ValueError("Volume must be finite")
         with self.lock:
             self.mixer.set_master_volume(volume)
 

@@ -3,7 +3,6 @@ Mouse-clickable retro transport, soundboard (SFX pads), and mode controls bar.
 """
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Button
@@ -22,40 +21,32 @@ class SFXPadWidget(Widget):
 
     DEFAULT_CSS = """
     SFXPadWidget {
-        height: 3;
+        layout: grid;
+        grid-size: 7 2;
+        grid-rows: 1 1;
+        grid-gutter: 0 1;
+        height: 2;
         width: 100%;
-    }
-
-    SFXPadWidget Horizontal {
-        height: 3;
-        width: 100%;
-        align: left middle;
     }
 
     SFXPadWidget Button {
-        min-width: 5;
-        height: 3;
-        padding: 0 1;
-        margin-right: 1;
+        width: 1fr; min-width: 1; height: 1;
+        padding: 0; border: none !important;
     }
     """
 
     def compose(self) -> ComposeResult:
-        with Horizontal():
-            yield Button("⏮", id="btn-prev", variant="default")
-            yield Button("▶/⏸", id="btn-play", variant="success")
-            yield Button("■", id="btn-stop", variant="default")
-            yield Button("⏭", id="btn-next", variant="default")
-            yield Button("Viz", id="btn-viz", variant="primary")
-            yield Button("Skin", id="btn-theme", variant="primary")
-            yield Button("Seq", id="btn-seq", variant="primary")
-            yield Button("Jump", id="sfx-jump", variant="warning")
-            yield Button("Coin", id="sfx-coin", variant="warning")
-            yield Button("Pwr", id="sfx-powerup", variant="warning")
-            yield Button("Shot", id="sfx-shoot", variant="warning")
-            yield Button("Hit", id="sfx-hit", variant="warning")
-            yield Button("Boom", id="sfx-explosion", variant="error")
-            yield Button("?", id="btn-help", variant="default")
+        yield Button("Prev", id="btn-prev")
+        yield Button("Play", id="btn-play", variant="success")
+        yield Button("Stop", id="btn-stop")
+        yield Button("Next", id="btn-next")
+        yield Button("Viz", id="btn-viz", variant="primary")
+        yield Button("Skin", id="btn-theme", variant="primary")
+        yield Button("Seq", id="btn-seq", variant="primary")
+        for name, label in (("jump", "Jump"), ("coin", "Coin"), ("powerup", "Pwr"),
+                            ("shoot", "Shot"), ("hit", "Hit"), ("explosion", "Boom")):
+            yield Button(label, id=f"sfx-{name}", variant="warning")
+        yield Button("?", id="btn-help")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         btn_id = event.button.id or ""

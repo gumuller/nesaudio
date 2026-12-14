@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from ..config import MUSIC_DIR
+from .native import NATIVE_EXTENSIONS
 
 
 def find_music_dirs(extra_dir: Optional[str] = None) -> List[Path]:
@@ -42,12 +43,14 @@ def find_music_dirs(extra_dir: Optional[str] = None) -> List[Path]:
     return existing
 
 
-def list_songs(directory: Optional[str] = None) -> List[Path]:
-    """List unique .nau files sorted by filename across available music dirs."""
+def list_songs(directory: Optional[str] = None, *, include_native: bool = False) -> List[Path]:
+    """Keep score-only operations independent of optional emulation support."""
+    extensions = (".nau", *NATIVE_EXTENSIONS) if include_native else (".nau",)
     by_name: dict[str, Path] = {}
     for music_dir in find_music_dirs(directory):
-        for path in sorted(music_dir.glob("*.nau")):
-            by_name.setdefault(path.name, path)
+        for path in music_dir.iterdir():
+            if path.suffix.lower() in extensions and path.is_file():
+                by_name.setdefault(path.name, path)
     return [by_name[name] for name in sorted(by_name)]
 
 
@@ -57,7 +60,7 @@ def resolve_song_path(ref: str, directory: Optional[str] = None) -> Path:
     if direct.is_file():
         return direct
 
-    candidate_names = [ref] if ref.endswith(".nau") else [ref, f"{ref}.nau"]
+    candidate_names = [ref, *(ref + ext for ext in (".nau", *NATIVE_EXTENSIONS))]
     for music_dir in find_music_dirs(directory):
         for name in candidate_names:
             cand = music_dir / name

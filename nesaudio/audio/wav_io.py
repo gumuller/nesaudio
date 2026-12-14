@@ -19,12 +19,14 @@ def float32_to_pcm16(audio: np.ndarray) -> np.ndarray:
 
 def write_wav(path: Union[str, Path], audio: np.ndarray,
               sample_rate: int = SAMPLE_RATE) -> str:
-    """Write a mono float32 audio array to a 16-bit PCM WAV file."""
+    """Write mono or frame-major stereo audio to a 16-bit PCM WAV file."""
+    if audio.ndim != 1 and (audio.ndim != 2 or audio.shape[1] != 2):
+        raise ValueError("Expected mono or stereo audio")
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     pcm = float32_to_pcm16(audio)
     with wave.open(str(dest), "wb") as wav:
-        wav.setnchannels(1)
+        wav.setnchannels(1 if audio.ndim == 1 else 2)
         wav.setsampwidth(2)
         wav.setframerate(sample_rate)
         wav.writeframes(pcm.tobytes())

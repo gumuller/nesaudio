@@ -1,0 +1,46 @@
+title: "Dragon Slayer / Above the Clouds"
+composer: NESAUDIO
+genre: Power Metal
+tempo: 160
+loop_start_beat: 16
+tracker:
+  order: [Flight, Wing, Flight, Dive,
+          Run, Climb, Run, Climb, Run, Climb, Wing, Dive,
+          Flight, Wing, Flight, Wing, Flight, Wing, Star, Dive,
+          Run, Climb, Run, Climb, Run, Climb, Wing, Dive,
+          Mist, Mist, Wing, Mist, Star, Climb, Star, Dive,
+          Flight, Wing, Flight, Wing, Flight, Star, Wing, Dive]
+  patterns:
+    Flight: &flight
+      pulse1: "E5:brass - - F#5 G5 - A5 - B5:lead - - - A5 - G5 -"
+      pulse2: "B4 - - D5 E5 - F#5 - G5:lead - - - F#5 - E5 -"
+      triangle: "E2 . E3 E2 E2 . E3 E2 G2 . D3 G2 G3 . D3 ."
+      noise: "2 . 2 . 5 . 2 . 2 . 3 . 5 . 2 ."
+      dmc: "kick . kick kick snare . . kick kick . kick kick snare . kick ."
+    Wing:
+      <<: *flight
+      pulse1: "F#5:lead - - - A5 - G5 - E5:lead - - - - - D5 ."
+      pulse2: "D5 . A4 . D5 . F#5 . C#5 . E5 . A4 . B4 ."
+      triangle: "D2 . A2 D3 F#2 . A2 D3 A2 . E3 A3 E3 . C#3 ."
+    Run: &run
+      <<: *flight
+      pulse1: "E4:pluck . E4 E4 B4 . A4 . G4:pluck . E4 E4 F#4 . G4 ."
+      pulse2: ". . . . E4:echo - - . . . . . D4:echo - - ."
+    Climb:
+      <<: *run
+      pulse1: "A4 B4 C#5 D5 E5 - - - D5 - C#5 - B4:lead - - -"
+      triangle: "A2 . A3 A2 E3 . A3 A2 D2 . A2 D3 B2 . B1 ."
+    Dive:
+      <<: *flight
+      pulse1: "B5 A5 G5 F#5 E5 D5 C#5 B4 A4 - F#4 - B4 - . ."
+      triangle: "B2 . B2 . G2 . A2 . B2 . B2 . B1 - . ."
+      dmc: "kick . kick . snare . kick . tom tom . tom snare . clap ."
+    Mist:
+      pulse1: "C#5:echo - - - E5:echo - - - D5:echo - - - B4:echo - - -"
+      pulse2: ". . A3:pluck . . . C#4 . . . D4 . . . F#4 ."
+      triangle: "A2 - - - E3 - - - D3 - - - B2 - - -"
+      dmc: "kick . . . . . . . tom . . . . . hat ."
+    Star:
+      <<: *run
+      pulse1: "E5 B4 G4 B4 E5 G5 B5 G5 A5 E5 C#5 E5 F#5:lead:slide - - -"
+      pulse2: "B4 - - - E5 - - - C#5 - - - A4 - - -"

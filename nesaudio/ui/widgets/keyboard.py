@@ -17,6 +17,7 @@ class KeyboardWidget(Widget):
         self.playback_keys: Dict[str, str] = {}  # key (upper) -> Rich style
         self.channel_mode: str = "pulse1"
         self.poly_mode: str = "mono"
+        self.drum_names: tuple[str, ...] = ()
 
     def set_channel_mode(self, channel_name: str) -> None:
         if self.channel_mode != channel_name:
@@ -48,12 +49,16 @@ class KeyboardWidget(Widget):
         mode_tag = {"mono": "MONO", "poly": "POLY-3", "arp": "ARP 60Hz"}.get(
             self.poly_mode, self.poly_mode.upper()
         )
-        if self.channel_mode == "noise":
+        compact = self.size.width < 78 or self.size.height < 4
+        if self.channel_mode == "dmc":
+            kits = " ".join(f"{key}:{sample}" for key, sample in zip("ASDFGHJKL", self.drum_names))
+            return Text("DMC  /  DRUM PADS\n" + kits, "bold bright_red")
+        if compact:
+            lines.append(f"[bold]{self.channel_mode.upper()}[/bold]   {mode_tag}   Z/X Oct   V Mode")
+        elif self.channel_mode == "noise":
             lines.append(
                 f"[bold]Noise Periods 0–15[/bold] (A=0 high → P=15 low | C: RND/PER)  \\[{mode_tag}]"
             )
-        elif self.channel_mode == "dmc":
-            lines.append(f"[bold]DMC Sample Trigger[/bold] (Any piano key triggers sample)  \\[{mode_tag}]")
         else:
             lines.append(
                 f"[bold]Piano Keys[/bold] (Z/X: Oct | C: Duty | V: {mode_tag} | M: Mute | N: Solo)"
@@ -73,9 +78,8 @@ class KeyboardWidget(Widget):
         )
         lines.append(white_line)
 
-        lines.append(
-            "B:Songs  ,/.:Prev/Next  ←/→:Seek  F7:Theme  F8:Viz  F9/F10:Speed  I:Seq  ?:Help"
-        )
+        if not compact:
+            lines.append("C Duty   M Mute   N Solo   Ctrl+D Instrument   Ctrl+O Mixer")
 
         return Text.from_markup("\n".join(lines))
 

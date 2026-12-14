@@ -2,9 +2,12 @@
 Channel control widget
 """
 
+import numpy as np
 from rich.text import Text
 from textual.message import Message
 from textual.widget import Widget
+
+from ...music.pitch import hz_to_pitch
 
 
 class ChannelSelected(Message):
@@ -32,6 +35,25 @@ class ChannelControlWidget(Widget):
         self.period = 8
         self.mode = "random"
         self.has_sample = False
+        self.scope = ""
+        self.voice_style = "cyan"
+        self.performer = False
+
+    def update_trace(self, samples: np.ndarray, style: str, performer: bool) -> None:
+        width = max(8, self.size.width - 1)
+        peak = float(samples.max())
+        if peak > 0:
+            wave = samples / peak
+            # Use the last rising crossing with room for a full trace.
+            crossings = np.flatnonzero((wave[:127] <= 0.5) & (wave[1:128] > 0.5))
+            start = int(crossings[-1]) if len(crossings) else 0
+            levels = wave[start + np.linspace(0, 127, width, dtype=int)]
+            trace = "".join("▁▂▃▄▅▆▇█"[v] for v in np.clip(np.rint(levels * 7), 0, 7).astype(int))
+        else:
+            trace = "─" * width
+        if (trace, style, performer) != (self.scope, self.voice_style, self.performer):
+            self.scope, self.voice_style, self.performer = trace, style, performer
+            self.refresh()
 
     def on_click(self) -> None:
         self.post_message(ChannelSelected(self.channel_key))
@@ -54,35 +76,26 @@ class ChannelControlWidget(Widget):
 
     def render(self) -> Text:
         """Render the channel control card."""
-        lines = []
-
-        status = "[green]●[/green]" if self.is_active else "[dim]○[/dim]"
-        badges = ""
-        if self.is_solo:
-            badges += " [yellow bold]\\[SOLO][/yellow bold]"
-        if not self.is_enabled:
-            badges += " [red bold]\\[MUTE][/red bold]"
-        lines.append(f"{status} [bold]{self.channel_name.upper()}[/bold]{badges}")
-
-        key = self.channel_key
-        if key in ("pulse1", "pulse2"):
-            freq_str = f"{self.frequency:.1f}Hz" if (self.frequency > 0 and self.is_active) else "---"
-            duty_pct = f"{self.duty_cycle * 100:g}%"
-            lines.append(f"{freq_str:8s} Duty:{duty_pct}")
-        elif key == "triangle":
-            freq_str = f"{self.frequency:.1f} Hz" if (self.frequency > 0 and self.is_active) else "---"
-            lines.append(f"Freq: {freq_str}")
-        elif key == "noise":
-            mode_short = "PER" if self.mode == "periodic" else "RND"
-            lines.append(f"Per:{self.period:2d}  Mode:{mode_short}")
-        elif key == "dmc":
-            sample_str = "READY" if self.has_sample else "EMPTY"
-            lines.append(f"Sample: {sample_str}")
-
-        vol_pct = int(round(self.volume * 100))
-        lines.append(f"VU:{self._vu_bar(self.level_meter)} V:{vol_pct:3d}%")
-
-        return Text.from_markup("\n".join(lines))
+        compact = self.size.width < 20 or self.size.height < 4
+        status = "●" if self.is_active else "○"
+        note = hz_to_pitch(self.frequency) if self.frequency > 0 else "---"
+        detail = f"{self.frequency:6.1f} Hz"
+        if self.channel_key.startswith("pulse"):
+            detail += f"   {self.duty_cycle:.1%}"
+        elif self.channel_key == "noise":
+            note, detail = f"P{self.period:02}", self.mode.upper()
+        elif self.channel_key == "dmc":
+            note, detail = "PCM" if self.has_sample else "---", "Sample bank"
+        badge = "MUTE" if not self.is_enabled else "SOLO" if self.is_solo else "YOU" if self.performer else note
+        text = Text(f"{status} {self.channel_name.upper():8} {badge}", f"bold {self.voice_style}")
+        text.append("\n" + self.scope, self.voice_style if self.is_active else "dim")
+        if not compact:
+            text.append("\n" + detail, "dim")
+        if self.size.height >= 3:
+            text.append("\n")
+            text.append_text(Text.from_markup(self._vu_bar(self.level_meter)))
+            text.append(f"  {self.volume:4.0%}", "bold")
+        return text
 
     def update_state(
         self,

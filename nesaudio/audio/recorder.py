@@ -30,7 +30,7 @@ class Recorder:
             return
 
         if filename is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             filename = f"recording_{timestamp}.wav"
 
         self.current_filename = filename
@@ -66,6 +66,9 @@ class Recorder:
         if target is None:
             return None
         filepath, chunks = target
+        if any(block.ndim == 2 for block in chunks):
+            chunks = [np.repeat(block[:, None], 2, axis=1) if block.ndim == 1 else block
+                      for block in chunks]
         full_audio = np.concatenate(chunks)
         return write_wav(filepath, full_audio, self.sample_rate)
 
@@ -86,5 +89,5 @@ class Recorder:
 
     def get_buffer_size_mb(self) -> float:
         """Get current buffer size in megabytes."""
-        bytes_size = self._sample_count * 4
+        bytes_size = sum(block.nbytes for block in self.buffer)
         return bytes_size / (1024 * 1024)

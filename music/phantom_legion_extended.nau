@@ -1,0 +1,51 @@
+title: "Phantom Legion / Night Watch"
+composer: NESAUDIO
+genre: Melodic Metal
+tempo: 170
+loop_start_beat: 16
+tracker:
+  order: [Lantern, Mist, Lantern, Drum,
+          Guard, March, Guard, March, Guard, March, Mist, Drum,
+          Horizon, Return, Horizon, Return, Horizon, Return, Mist, Drum,
+          Guard, March, Guard, March, Guard, March, Mist, Drum,
+          Lantern, Lantern, Mist, Mist, Wraith, March, Wraith, Drum,
+          Horizon, Return, Horizon, Return, Horizon, Return, Wraith, Drum]
+  patterns:
+    Lantern:
+      pulse1: "D5:echo - - - F5 - - - A5:echo - - - G5 - E5 -"
+      triangle: "D2 . . . A2 . D3 . F2 - . . C3 . . ."
+      noise: "8 . . . . . 4 . 8 . . . . . 4 ."
+    Guard: &guard
+      pulse1: "D5 F5 A5 G5 F5 - E5 - C5 D5 E5 F5 E5 - C5 -"
+      pulse2: "A4 D5 F5 E5 D5 - C5 - A4 A#4 C5 D5 C5 - A4 -"
+      triangle: "D2 D2 A2 D2 D2 D2 F2 D2 C2 C2 G2 C2 C2 C2 E2 C2"
+      noise: "2 . 3 . 6 . 2 . 2 . 3 . 6 . 2 ."
+      dmc: "kick kick . kick snare . kick . kick kick . kick snare . kick ."
+    March:
+      <<: *guard
+      pulse1: "A#4 A4 G4 F4 D4:lead - - . E4 F4 G4 A4 C#5 - E5 ."
+      pulse2: "F4 E4 D4 C4 A3 - - . C#4 D4 E4 F4 A4 - C#5 ."
+      triangle: "A#1 . A#1 F2 D2 . F2 . A1 . A2 . A1 . C#2 ."
+    Mist:
+      <<: *guard
+      pulse1: "A#4:lead - - - F5:lead - - - G5:brass - - - A5 - - -"
+      pulse2: "F4 - - - D5 - - - E5 - - - F5 - - -"
+      triangle: "A#1 . F2 . A#2 . F2 . C2 . G2 . A1 . A2 ."
+    Drum:
+      <<: *guard
+      pulse1: "A5:lead - - - G5 F5 E5 D5 C#5:lead - - - - - . ."
+      pulse2: "E5 - - - E5 D5 C5 A4 A4 - - - - - . ."
+      dmc: "kick . kick . snare . . . tom tom snare snare tom . snare ."
+    Horizon:
+      <<: *guard
+      pulse1: "D5:brass - A5 - - - F5 - C6:lead - - - A5 - G5 ."
+      pulse2: "A4 - F5 - - - D5 - A5 - - - F5 - E5 ."
+      triangle: "D2 . A2 . D3 D2 F2 . F2 . C3 . F3 F2 C3 ."
+    Return:
+      <<: *guard
+      pulse1: "G5:lead - - - E5 - C5 . A#4 - C5 - D5:lead - - -"
+      pulse2: "E5 - - - C5 - A4 . F4 - G4 - A4 - - -"
+      triangle: "C2 . G2 . C3 . G2 . A#1 . F2 . D2 . A2 ."
+    Wraith:
+      <<: *guard
+      pulse1: "D4 F4 A4 D5 F5 A5 G5 F5 E5 C5 G4 E4 A4:lead:slide - - -"

@@ -15,6 +15,7 @@ class SpectrumWidget(Widget):
     def __init__(self, bins: int = SPECTRUM_BINS, **kwargs):
         super().__init__(**kwargs)
         self.bins = bins
+        self.crt = False
         self.spectrum_data = np.zeros(bins)
         self.display_data = np.zeros(bins)    # smoothed bars (decay)
         self.peak_data = np.zeros(bins)       # peak hold indicators
@@ -65,15 +66,21 @@ class SpectrumWidget(Widget):
             width = 1
 
         blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
-        bar_width = max(1, width // self.bins)
-        usable_width = bar_width * self.bins
+        bins = min(width, self.bins)
+        bar_width = width // bins
+        usable_width = bar_width * bins
+        levels, peaks = self.display_data, self.peak_data
+        if bins < self.bins:
+            starts = np.arange(bins) * self.bins // bins
+            levels = np.maximum.reduceat(levels, starts)
+            peaks = np.maximum.reduceat(peaks, starts)
 
         text = Text()
 
         # Peak indicator row
-        for i in range(self.bins):
-            peak_val = self.peak_data[i] if i < len(self.peak_data) else 0
-            bar_val = self.display_data[i] if i < len(self.display_data) else 0
+        for i in range(bins):
+            peak_val = peaks[i]
+            bar_val = levels[i]
             if peak_val > 0.05 and peak_val - bar_val > 0.02:
                 segment = "▼" * bar_width
                 text.append(segment, style=self._bar_style(peak_val))
@@ -88,12 +95,12 @@ class SpectrumWidget(Widget):
             row_bottom = row / height
             row_top = (row + 1) / height
 
-            for i in range(self.bins):
-                value = self.display_data[i] if i < len(self.display_data) else 0
+            for i in range(bins):
+                value = levels[i]
 
                 if value >= row_top:
                     # Full block
-                    char = blocks[-1]
+                    char = "▓" if self.crt and row % 2 else blocks[-1]
                 elif value > row_bottom:
                     # Partial block
                     fraction = (value - row_bottom) / (row_top - row_bottom)

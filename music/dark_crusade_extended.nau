@@ -1,0 +1,53 @@
+title: "Dark Crusade / The Black Gate"
+composer: NESAUDIO
+genre: Black Metal
+tempo: 185
+loop_start_beat: 16
+instruments:
+  choir: {duty: [0.5, 0.25], envelope: [4, 7, 9, 11, 13, 14], vibrato_depth: 0.14, vibrato_rate: 5, vibrato_delay: 0.18}
+tracker:
+  order: [Bell, Bell, March, Descent,
+          Gate, Ash, Gate, Ash, Gate, Ash, March, Descent,
+          Choir, Fire, Choir, Fire, Choir, Fire, March, Descent,
+          Gate, Ash, Gate, Ash, Gate, Ash, March, Descent,
+          Bell, March, Bell, March, Ash, Flame, Ash, Flame,
+          Choir, Fire, Choir, Fire, Choir, Fire, March, Descent,
+          Gate, Flame, March, Descent]
+  patterns:
+    Bell:
+      pulse1: "E5:echo - - - - - - . F5:echo - - - - - - ."
+      triangle: "E2 - - - - - - - E2 - - - - - - -"
+      dmc: "tom . . . . . . . . . . . kick . tom ."
+    Gate: &gate
+      pulse1: "E4 E4 F4 E4 D#4 E4 G4 E4 E4 E4 F4 E4 A4 G4 F4 E4"
+      pulse2: "B3 - - - C4 . B3 . B3 - - - C4 - B3 ."
+      triangle: "E2 . E2 E2 D#2 . E2 . E2 . E2 E2 F2 . E2 ."
+      noise: "6 . 3 . 6 . 3 . 6 . 3 . 6 . 3 ."
+      dmc: "kick kick . kick snare . kick . kick kick . kick snare . kick kick"
+    Ash:
+      <<: *gate
+      pulse1: "G4 G4 A4 G4 F4 G4 A4 G4 F4 F4 E4 F4 D#4:lead - - -"
+      triangle: "G2 . G2 G2 F2 . G2 . F2 . E2 . D#2 . B1 ."
+    March: &march
+      pulse1: "E4:brass - - . F4 - E4 . G4 - - . F4 - D#4 ."
+      pulse2: "B3 - - . C4 - B3 . D4 - - . C4 - B3 ."
+      triangle: "E2 . B2 E2 F2 . C3 . G2 . D3 G2 F2 . D#2 ."
+      noise: "8 . . 4 6 . 4 . 8 . 4 . 6 . 4 ."
+      dmc: "kick . . kick snare . . . kick . kick . snare . kick ."
+    Descent:
+      <<: *march
+      pulse1: "B4:lead - A4 G4 F4 - E4 - D#4:lead - - - - - . ."
+      dmc: "kick . . kick snare . . . tom . tom . snare snare kick ."
+    Choir: &choir
+      <<: *march
+      pulse1: "B4:choir - - - - - - - C5:choir - - - - - - -"
+      pulse2: "G4:choir - - - - - - - A4:choir - - - - - - -"
+      triangle: "E2 E2 B2 E2 E2 E2 G2 E2 F2 F2 C3 F2 F2 F2 A2 F2"
+    Fire:
+      <<: *choir
+      pulse1: "D5:choir - - - C5 - B4 - A4:choir - - - D#5:lead - - -"
+      pulse2: "B4 - - - A4 - G4 - F4 - - - B3 - - -"
+      triangle: "G2 G2 D3 G2 G2 G2 B2 G2 F2 F2 C3 F2 B1 B1 B2 B1"
+    Flame:
+      <<: *gate
+      pulse1: "B4 C5 D5 E5 F5 E5 D5 B4 C5 B4 A4 G4 F4:lead:slide - - -"

@@ -1,0 +1,50 @@
+title: "Steel Vengeance / Foundry Blues"
+composer: NESAUDIO
+genre: Heavy Metal
+tempo: 140
+loop_start_beat: 8
+tracker:
+  order: [Call, Response,
+          Grind, Response, Grind, Response, Road, Road, Grind, Fill,
+          Chorus, Shine, Chorus, Shine, Road, Road, Call, Fill,
+          Grind, Response, Grind, Response, Road, Road, Grind, Fill,
+          Call, Call, Bend, Response, Bend, Shine, Road, Fill,
+          Chorus, Shine, Chorus, Shine, Road, Bend, Call, Fill]
+  patterns:
+    Call:
+      pulse1: "E4:pluck - . G4 A4 . B4 . D5:lead - - B4 G4 - E4 ."
+      triangle: "E2 - . . . . B2 . E3 - . . . . . ."
+      dmc: "kick . . . . . . . . . . . clap . . ."
+    Grind: &grind
+      pulse1: "E4 . E4 G4 A4 . B4 . D5 - B4 . A4 G4 E4 ."
+      pulse2: "B3 . B3 . C#4 . D4 . A4 - G4 . E4 D4 B3 ."
+      triangle: "E2 . B2 . E3 . E2 . D2 . A2 D3 G2 . E2 ."
+      noise: "2 . 3 . 5 . 3 . 2 . 3 . 5 . 2 3"
+      dmc: "kick . . . snare . kick . . . kick . snare . . ."
+    Response:
+      <<: *grind
+      pulse1: ". . E5:lead - - D5 B4 . A4 A#4 B4 . G4:lead - - ."
+      triangle: "E2 . . B2 D3 . B2 . A2 . . E3 G2 . D3 ."
+    Road:
+      <<: *grind
+      pulse1: "A4:brass - . C5 D5 . E5 . G5 - E5 D5 C5 - A4 ."
+      pulse2: "E4 . E4 . F#4 . G4 . D5 - C5 . G4 . E4 ."
+      triangle: "A2 . E3 . A3 . A2 . G2 . D3 G3 E2 . A2 ."
+    Chorus: &chorus
+      <<: *grind
+      pulse1: "E5:lead - - - G5 - A5 - B5:lead - - - A5 - G5 ."
+      pulse2: "B4 - - - E5 - F#5 - G5 - - - F#5 - E5 ."
+      triangle: "E2 - B2 E3 G2 . D3 . G2 - D3 G3 A2 . E3 ."
+    Shine:
+      <<: *chorus
+      pulse1: "F#5:brass - - - D5 - B4 - E5:lead - - - - - . ."
+      pulse2: "A4 . D5 . F#5 . D5 . B4 . E5 . G5 . B4 ."
+      triangle: "D2 . A2 D3 D2 . B2 . E2 . B2 E3 E2 . G2 ."
+    Bend:
+      <<: *grind
+      pulse1: "B4:lead:slide - - - A5 G5 E5 D5 A4 A#4 B4 D5 E5:lead - - -"
+      pulse2: ". . G4:echo - - - . . . . B4:echo - - - . ."
+    Fill:
+      <<: *grind
+      pulse1: "B4:brass - - - A4 G4 E4 . D4 . E4 . . . . ."
+      dmc: "kick . kick . snare . . kick tom . tom tom clap . snare ."

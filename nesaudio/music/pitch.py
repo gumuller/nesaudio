@@ -45,6 +45,8 @@ def pitch_to_hz(pitch: Union[str, float]) -> float:
     # If already a number, return it
     if isinstance(pitch, (int, float)):
         return float(pitch)
+    if not isinstance(pitch, str):
+        raise ValueError(f"Invalid pitch: {pitch!r}")
 
     # Parse scientific notation
     match = re.match(r'^([A-Ga-g][#b]?)(-?\d+)$', pitch.strip())

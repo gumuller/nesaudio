@@ -57,13 +57,12 @@ def test_loop_start_resumes_at_loop_point(tmp_path):
 
     assert engine.scheduler.loop_start_sample == int(round(0.1 * 44100))
 
-    # Render past end of song (0.2s + 0.25s tail = 0.45s -> ~40 blocks of 512).
+    # Loop on the musical end, not the offline release tail or the next block.
     for _ in range(45):
         engine._render_song_block(512)
 
     assert engine.is_song_playing()
-    # After wrapping, sample_position must be >= loop_start_sample (not reset to 0).
-    assert engine.sample_position >= engine.scheduler.loop_start_sample
+    assert engine.sample_position == 4410 + (45 * 512 - 8820) % 4410
 
 
 def test_expressive_nau_features_and_multi_sample_dmc(tmp_path):

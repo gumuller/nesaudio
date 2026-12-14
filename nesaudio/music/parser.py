@@ -10,7 +10,9 @@ from typing import Any, Dict, List, Optional, Union
 
 import yaml
 
+from .instruments import PRESETS, Instrument
 from .pitch import pitch_to_hz
+from .tracker import expand_tracker
 
 
 @dataclass
@@ -28,12 +30,16 @@ class Note:
     vibrato_depth: float = 0.0  # Vibrato depth in semitones
     vibrato_rate: float = 0.0  # Vibrato rate in Hz
     legato: bool = False  # If True, skip re-articulation gap from previous note
+    instrument: str = ""
+    vibrato_delay: float = 0.0
 
     def __post_init__(self):
         if self.frequency == 0.0:
             self.frequency = pitch_to_hz(self.pitch)
         if self.slide_to is not None and self.slide_frequency == 0.0:
             self.slide_frequency = pitch_to_hz(self.slide_to)
+        _validate_finite_non_negative(self.frequency, "pitch")
+        _validate_finite_non_negative(self.slide_frequency, "slide_to")
 
 
 @dataclass
@@ -89,6 +95,10 @@ class Song:
     region: str = "ntsc"  # "ntsc" or "pal"
     channels: Dict[str, ChannelData] = field(default_factory=dict)
     samples: Dict[str, Any] = field(default_factory=dict)
+    genre: str = ""
+    sections: list[tuple[float, str]] = field(default_factory=list)
+    instruments: dict[str, Instrument] = field(default_factory=lambda: dict(PRESETS))
+    tracker: Optional[dict] = None
 
     def __post_init__(self):
         if self.duration == 0.0:
@@ -140,9 +150,9 @@ class NAUParser:
             except yaml.YAMLError as e:
                 raise ValueError(f"Invalid YAML format: {e}") from e
 
-        return self._parse_song_data(data)
+        return self.parse_data(data)
 
-    def _parse_song_data(self, data: Any) -> Song:
+    def parse_data(self, data: Any) -> Song:
         """Parse song data from a YAML-loaded mapping."""
         if not isinstance(data, dict):
             raise ValueError("Invalid .nau file: top-level YAML value must be a mapping")
@@ -156,6 +166,29 @@ class NAUParser:
             raise ValueError(f"tempo must be positive, got {tempo!r}")
 
         seconds_per_beat = 60.0 / tempo
+        if "tracker" in data:
+            if "channels" in data:
+                raise ValueError("Use either tracker or channels, not both")
+            data = {**expand_tracker(data["tracker"], tempo), **data}
+
+        instruments = dict(PRESETS)
+        patches = data.get("instruments", {})
+        if not isinstance(patches, dict):
+            raise ValueError("instruments must be a mapping")
+        for name, params in patches.items():
+            instruments[str(name)] = Instrument.parse(params)
+
+        sections = []
+        raw_sections = data.get("sections", [])
+        if not isinstance(raw_sections, list):
+            raise ValueError("sections must be a list")
+        for section in raw_sections:
+            if not isinstance(section, dict) or not section.get("name"):
+                raise ValueError("Each section needs a name and time or beat")
+            start = _validate_finite_non_negative(
+                self._resolve_time(section, seconds_per_beat), "section time"
+            )
+            sections.append((start, str(section["name"])))
 
         raw_duration = data.get('duration', 0.0)
         try:
@@ -195,6 +228,9 @@ class NAUParser:
                     channels[channel_name] = self._parse_channel(
                         ch_dict, channel_name, seconds_per_beat
                     )
+                    for note in channels[channel_name].notes:
+                        if note.instrument and note.instrument not in instruments:
+                            raise ValueError(f"Unknown {channel_name} instrument: {note.instrument}")
 
         song = Song(
             title=str(data.get('title', 'Untitled')),
@@ -206,6 +242,10 @@ class NAUParser:
             region=region,
             channels=channels,
             samples=samples,
+            genre=str(data.get("genre", "")),
+            sections=sorted(sections),
+            instruments=instruments,
+            tracker=data.get("tracker"),
         )
 
         if song.loop_start is not None and song.duration > 0 and song.loop_start >= song.duration:
@@ -214,6 +254,8 @@ class NAUParser:
             )
 
         return song
+
+    _parse_song_data = parse_data
 
     def _parse_channel(self, channel_data: Dict[str, Any], channel_name: str,
                        seconds_per_beat: float = 0.5) -> ChannelData:
@@ -263,14 +305,26 @@ class NAUParser:
                     time=start,
                     pitch=note_data.get('pitch', 'C4'),
                     duration=dur,
-                    volume=float(note_data.get('volume', 1.0)),
+                    volume=_validate_finite_non_negative(
+                        float(note_data.get('volume', 1.0)), f"{channel_name} note volume"
+                    ),
                     duty_cycle=float(duty) if duty is not None else None,
                     decay=decay,
                     slide_to=note_data.get('slide_to'),
-                    vibrato_depth=float(note_data.get('vibrato_depth', 0.0)),
-                    vibrato_rate=float(note_data.get('vibrato_rate', 0.0)),
+                    vibrato_depth=_validate_finite_non_negative(
+                        float(note_data.get('vibrato_depth', 0.0)), "vibrato_depth"
+                    ),
+                    vibrato_rate=_validate_finite_non_negative(
+                        float(note_data.get('vibrato_rate', 0.0)), "vibrato_rate"
+                    ),
+                    vibrato_delay=_validate_finite_non_negative(
+                        float(note_data.get('vibrato_delay', 0.0)), "vibrato_delay"
+                    ),
+                    instrument=str(note_data.get("instrument", channel_data.get("instrument", ""))),
                     legato=bool(note_data.get('legato', False)),
                 )
+                if note.vibrato_depth > 24:
+                    raise ValueError("vibrato_depth cannot exceed 24 semitones")
                 channel.notes.append(note)
 
         if channel_name == 'noise':
@@ -296,7 +350,9 @@ class NAUParser:
                     time=start,
                     period=period,
                     duration=dur,
-                    volume=float(note_data.get('volume', 1.0)),
+                    volume=_validate_finite_non_negative(
+                        float(note_data.get('volume', 1.0)), "noise note volume"
+                    ),
                     mode=note_mode,
                     decay=decay,
                 )
@@ -319,7 +375,9 @@ class NAUParser:
                     time=start,
                     sample_id=str(sample_data.get('sample_id', 'default')),
                     duration=dur,
-                    volume=float(sample_data.get('volume', 1.0)),
+                    volume=_validate_finite_non_negative(
+                        float(sample_data.get('volume', 1.0)), "dmc sample volume"
+                    ),
                 )
                 channel.dmc_samples.append(dmc_sample)
 

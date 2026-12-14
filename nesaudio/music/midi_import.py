@@ -8,11 +8,12 @@ Maps up to three melodic/bass voices onto NES ``pulse1``, ``pulse2``, and
 """
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import struct
 from typing import Dict, List, Optional, Tuple
 
-from .parser import NAUParser
+from .export import write_nau
 from .pitch import SEMITONE_TO_NOTE
 
 # General MIDI drum note -> (NES noise period 0..15, duration_s, decay_s)
@@ -213,8 +214,8 @@ def import_midi_to_nau(midi_path: str, out_path: Optional[str] = None,
         raise ValueError(f"No note events found in MIDI file: {src}")
 
     t2s = _ticks_to_seconds_fn(tpqn, tempo_changes)
-    bpm = int(round(60_000_000.0 / (tempo_changes[0][1] if tempo_changes else 500_000)))
-    bpm = max(20, min(300, bpm))
+    initial_tempo = next(usec for tick, usec in reversed(tempo_changes) if tick == 0)
+    bpm = round(60_000_000.0 / initial_tempo, 6)
 
     # Group melodic notes by (track, channel) and separate percussion (MIDI ch 9).
     melodic_groups: Dict[Tuple[int, int], List[Tuple[float, float, int, float]]] = {}
@@ -251,11 +252,12 @@ def import_midi_to_nau(midi_path: str, out_path: Optional[str] = None,
 
     song_title = title or detected_title or src.stem.replace("_", " ").title()
     dest = Path(out_path) if out_path else src.with_suffix(".nau")
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.resolve() == src.resolve():
+        raise ValueError("MIDI input and .nau output must be different files")
 
     lines = [
         f"# Imported from MIDI: {src.name}",
-        f'title: "{song_title}"',
+        f"title: {json.dumps(song_title, ensure_ascii=False)}",
         'composer: "MIDI Import"',
         f"tempo: {bpm}",
         'time_signature: "4/4"',
@@ -297,8 +299,4 @@ def import_midi_to_nau(midi_path: str, out_path: Optional[str] = None,
             )
         lines.append("")
 
-    dest.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
-
-    # Self-verify generated file with NAUParser.
-    NAUParser().parse(str(dest))
-    return str(dest)
+    return str(write_nau(dest, "\n".join(lines).rstrip() + "\n"))

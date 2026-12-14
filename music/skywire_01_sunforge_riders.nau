@@ -1,0 +1,147 @@
+# Skywire / I. A four-note horn call answered by two galloping pulse leads.
+title: "Skywire 01 / Sunforge Riders"
+composer: NESAUDIO
+genre: Power Metal
+tempo: 176
+time_signature: "4/4"
+loop_start_beat: 16
+instruments:
+  valor: {duty: [0.125, 0.25, 0.5, 0.25], envelope: [13, 15, 15, 13, 12], vibrato_depth: 0.24, vibrato_rate: 5.8, vibrato_delay: 0.16}
+  iron: {duty: [0.5, 0.125], envelope: [15, 13, 10, 8, 6], decay: 0.17}
+  distant: {duty: [0.25], envelope: [3, 5, 7, 9, 8, 7], decay: 0.9}
+tracker:
+  order: [Dawn, Smoke, Signal, Launch,
+          Spur, Cinder, Hoof, Gate, Spur, Cinder, Clang, Rally,
+          Banner, Beacon, Summit, Launch,
+          Sun, Gold, Wings, Sail, Sun, Gold, Skyline, Home,
+          Spur, Cinder, Hoof, Gate, Chase, Valley, Clang, Rally,
+          Banner, Beacon, Summit, Launch,
+          Dawn, Smoke, Chime, Quiet, Chime, Quiet, Summit, Rally,
+          Sparks, Steel, High, Plunge, Chase, Valley, Summit, Launch,
+          Sun, Gold, Wings, Sail, Crown, Gold, Skyline, Home]
+  patterns:
+    Dawn:
+      pulse1: "A4:brass - D5:valor -  - - F5 -  E5:valor - - -  D5 - - -"
+      pulse2: ". . . .  A3:distant - - -  F4:distant - - -  A4 - - -"
+      triangle: "D2 - - -  - - - -  A2 - - -  D3 - - -"
+      dmc: "tom - . .  . . . .  . . . .  tom . tom ."
+    Smoke:
+      pulse1: "F5:valor - - -  A5 - G5 -  F5:valor - - -  - - . ."
+      pulse2: "D4:distant - - -  F4 - - -  D5:distant - - -  C5 - A4 -"
+      triangle: "A#1 - - -  F2 - - -  A#2 - - -  A2 - F2 -"
+      noise: "12 . . .  10 . . .  8 . . .  5 . 4 ."
+    Signal:
+      pulse1: "A4:brass - D5 -  - - F5 -  G5 - - -  E5:valor - - -"
+      pulse2: "F4 - A4 -  - - C5 -  E5 - - -  C5 - - -"
+      triangle: "F2 . C3 F2  F3 . C3 .  C2 . G2 C3  E2 . G2 ."
+      dmc: "kick . . .  kick . . .  kick . . .  tom . tom ."
+    Launch:
+      pulse1: "A4 C#5 E5 A5  G5 E5 C#5 B4  A4:valor - - -  . . C#5 -"
+      pulse2: "E4 - - -  - - - -  C#4 - - -  . . A4 -"
+      triangle: "A2 . A2 A2  E3 . A2 A2  A1 - - -  . . A2 ."
+      noise: "4 . 4 .  4 . 4 .  6 . . .  7 6 5 4"
+      dmc: "kick . kick kick  snare . kick .  kick . tom .  tom tom snare ."
+    Spur: &spur
+      pulse1: "D4:iron . D4 D4  A4 - F4 .  D4:iron . D4 D4  C5 - A4 ."
+      pulse2: ". . A3 .  F4 . . A3  . . A3 .  A4 . F4 ."
+      triangle: "D2 . D2 D2  A2 . D2 D2  D3 . D2 D2  A2 . C3 ."
+      noise: "3 . 2 .  6 . 2 .  3 . 2 .  6 . 2 ."
+      dmc: "kick . kick kick  snare . kick .  kick . kick kick  snare . kick ."
+    Cinder: &cinder
+      <<: *spur
+      pulse1: "A#4:valor - - A4  G4 - F4 .  E4 . F4 G4  A4 - - ."
+      pulse2: "F4 - - .  D4 . . .  C4 . D4 E4  F4 - - ."
+      triangle: "A#1 . A#1 A#1  F2 . A#2 .  C2 . C2 C2  G2 . E2 ."
+    Hoof:
+      <<: *spur
+      pulse1: "F4:iron . F4 F4  C5 - A4 .  G4:iron . G4 G4  D5 - A#4 ."
+      pulse2: "C4 . . C4  A4 - F4 .  D4 . . D4  A#4 - G4 ."
+      triangle: "F2 . F2 F2  C3 . F2 F2  G2 . G2 G2  D3 . G2 ."
+    Gate: &gate
+      <<: *spur
+      pulse1: "A4 - . E4  A4 . B4 .  C#5:valor - - -  B4 . A4 ."
+      pulse2: "E4 - . C#4  E4 . G4 .  A4 - - -  G4 . E4 ."
+      triangle: "A1 . E2 A1  A2 . A1 .  E2 . E2 E2  A2 . E2 ."
+    Clang:
+      <<: *spur
+      pulse1: "G4:brass - . .  A#4 - . .  D5 - - F5  E5 D5 C5 A#4"
+      pulse2: "D4 - . .  G4 - . .  A#4 - - D5  C5 A#4 A4 G4"
+      triangle: "G2 . D3 G2  G3 . D3 .  G2 . G2 G2  A#2 . G2 ."
+    Rally:
+      <<: *gate
+      pulse1: "A4:valor - - -  C#5 - E5 -  G5 E5 D5 C#5  A4 - . ."
+      dmc: "kick . kick .  snare . tom .  tom snare tom snare  kick . . ."
+    Banner:
+      <<: *cinder
+      pulse1: "D5:valor - - -  - - C5 .  E5:valor - - -  - - D5 ."
+      pulse2: "F4 . A#4 .  D5 . A#4 .  G4 . C5 .  E5 . C5 ."
+    Beacon:
+      <<: *spur
+      pulse1: "F5:valor - - -  E5 - D5 .  A5:valor - - -  - - G5 ."
+      pulse2: "A4 . D5 .  F5 . D5 .  A4 . D5 .  F5 . E5 ."
+    Summit:
+      <<: *spur
+      pulse1: "G4 A4 A#4 D5  G5:brass - - .  A4 A#4 C5 E5  G5:brass - - ."
+      pulse2: "D4 - F4 -  A#4 - - -  E4 - G4 -  C5 - - -"
+      triangle: "G2 . D3 G2  A#2 . D3 .  C2 . G2 C2  C3 . G2 ."
+    Sun: &sun
+      pulse1: "A4:brass - D5:valor -  - - F5 -  E5:valor - - -  D5 - F5 -"
+      pulse2: "F4 - A4 -  - - D5 -  C5 - - -  A4 - D5 -"
+      triangle: "D2 . A2 D3  D2 . D3 .  D2 . A2 D3  F2 . A2 ."
+      noise: "2 . 3 .  5 . 3 .  2 . 3 3  5 . 3 ."
+      dmc: "kick . . kick  snare . kick .  kick . kick .  snare . kick kick"
+    Gold: &gold
+      <<: *sun
+      pulse1: "A5:valor - - -  - - G5 -  F5 - D5 .  F5:valor - - -"
+      pulse2: "F5:lead - - -  - - E5 -  D5 - A#4 .  D5 - - -"
+      triangle: "A#1 . F2 A#2  A#1 . A#2 .  A#1 . F2 A#2  D3 . F2 ."
+    Wings: &wings
+      <<: *sun
+      pulse1: "C6:valor - - -  A5 - F5 -  G5 - A5 -  C6 - A5 ."
+      pulse2: "A5:lead - - -  F5 - C5 -  E5 - F5 -  A5 - F5 ."
+      triangle: "F2 . C3 F3  A2 . C3 .  F2 . C3 F3  A2 . F2 ."
+    Sail: &sail
+      <<: *sun
+      pulse1: "G5:valor - - -  - - E5 .  C5 - E5 -  G5 - E5 ."
+      pulse2: "E5 - - -  - - C5 .  G4 - C5 -  E5 - C5 ."
+      triangle: "C2 . G2 C3  E2 . G2 .  C2 . G2 C3  G2 . C3 ."
+    Skyline:
+      <<: *sun
+      pulse1: "A#5:valor - - A5  G5 - D5 .  A5 - G5 E5  C#5 - E5 ."
+      pulse2: "G5 - - F5  D5 - A#4 .  E5 - C#5 B4  A4 - C#5 ."
+      triangle: "G2 . D3 G2  A#2 . D3 .  A2 . E3 A2  C#3 . A2 ."
+    Home:
+      <<: *sun
+      pulse1: "D5:valor - - -  - - A4 -  D5:brass - - -  . . . ."
+      pulse2: "A4:lead - - -  - - F4 -  A4 - - -  . . . ."
+      dmc: "kick - . .  snare . . .  kick - . .  tom . tom tom"
+    Chase:
+      <<: *spur
+      pulse1: "D5 A4 F4 D4  F4 A4 D5 F5  E5 C5 A4 E4  F4 G4 A4 C5"
+    Valley:
+      <<: *cinder
+      pulse1: "D5 A#4 F4 D4  F4 A#4 D5 F5  E5 C5 G4 E4  G4 C5 E5 G5"
+    Chime:
+      pulse1: "G5:distant - - -  - - . .  F5:distant - - -  E5 - D5 -"
+      pulse2: "D4:pluck . G4 .  A#4 . D5 .  C4:pluck . F4 .  A4 . C5 ."
+      triangle: "G2 - - -  D3 - - -  F2 - - -  C3 - - -"
+    Quiet:
+      pulse1: "C#5:distant - - -  - - - .  A4:echo - - -  . . . ."
+      pulse2: "E4:pluck . A4 .  C#5 . E5 .  A4 . E4 .  C#4 . E4 ."
+      triangle: "A2 - - -  - - - -  E2 - - -  - - . ."
+      dmc: "kick - . .  . . . .  . . . .  tom . tom ."
+    Sparks:
+      <<: *sun
+      pulse1: "D4:valor:slide - - -  F5 E5 D5 A4  D5 F5 A5 C6  D6:valor - - -"
+    Steel:
+      <<: *gold
+      pulse1: "F5 D5 A#4 F4  D5 F5 A#5 A5  F5 D5 A#4 F4  A#4 D5 F5 A5"
+    High:
+      <<: *wings
+      pulse1: "C6:valor - A5 C6  A5 F5 C5 A4  G4 A4 C5 F5  A5:valor - - -"
+    Plunge:
+      <<: *sail
+      pulse1: "G5:valor:vib - - -  C6 B5 A5 G5  E5 D5 C5 B4  G4 E4 C4 ."
+    Crown:
+      <<: *sun
+      pulse1: "A5:valor - D6 -  - - C6 -  A5:valor - - -  F5 - D5 -"

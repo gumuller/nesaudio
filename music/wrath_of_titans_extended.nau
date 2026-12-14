@@ -1,0 +1,54 @@
+title: "Wrath of Titans / The Sun Throne"
+composer: NESAUDIO
+genre: Symphonic Metal
+tempo: 150
+loop_start_beat: 16
+instruments:
+  horn: {duty: [0.5, 0.5, 0.25], envelope: [7, 10, 14, 15, 14, 13], vibrato_depth: 0.16, vibrato_rate: 5.5, vibrato_delay: 0.2}
+tracker:
+  order: [Crown, Dawn, Crown, Call,
+          Guard, Banner, Guard, Banner, Guard, Banner, Dawn, Call,
+          Sun, Throne, Sun, Throne, Sun, Throne, Dawn, Call,
+          Guard, Banner, Guard, Banner, Guard, Banner, Dawn, Call,
+          Crown, Dawn, Crown, Dawn, Flight, Banner, Flight, Call,
+          Sun, Throne, Sun, Throne, Sun, Throne, Flight, Call]
+  patterns:
+    Crown:
+      pulse1: "C5:horn - - - E5:horn - G5 - C6:horn - - - - - - -"
+      pulse2: "G4:horn - - - C5 - E5 - G5:horn - - - - - - -"
+      triangle: "C2 - - - - - - - G2 - - - - - - -"
+      dmc: "tom . . . . . tom . kick . . . . . . ."
+    Dawn: &dawn
+      pulse1: "A5:lead - - - G5 - E5 . F5:lead - - - D5 - G5 ."
+      pulse2: "F4 A4 C5 A4 E4 G4 C5 G4 D4 F4 A4 F4 G4 B4 D5 B4"
+      triangle: "F2 . C3 . E2 . C3 . D2 . A2 . G2 . D3 ."
+      noise: "3 . 3 . 6 . 2 . 3 . 3 . 6 . 2 ."
+      dmc: "kick . . kick snare . kick . kick . . kick snare . kick ."
+    Guard: &guard
+      <<: *dawn
+      pulse1: "C5 - D5 - E5 - G5 . F5 E5 D5 C5 B4:lead - - -"
+      pulse2: "E4 . G4 C5 E4 . G4 C5 F4 . A4 C5 D4 . G4 B4"
+      triangle: "C2 . C3 C2 C2 . G2 C3 F2 . F3 F2 G2 . G3 G2"
+    Banner:
+      <<: *guard
+      pulse1: "A4:horn - C5 - E5 - A5 . G5 F5 E5 D5 C5 - - -"
+      triangle: "A2 . A3 A2 A2 . E3 A2 G2 . F2 . E2 . C2 ."
+    Call:
+      <<: *dawn
+      pulse1: "G4 - B4 . D5 - G5 . B5:horn - - - - - . ."
+      pulse2: "D4 - G4 . B4 - D5 . G5:horn - - - - - . ."
+      triangle: "G2 . D3 . G3 . D3 . G2 . G2 . G2 . . ."
+      dmc: "kick . tom . snare . tom . kick . tom . tom snare snare ."
+    Sun: &sun
+      <<: *dawn
+      pulse1: "C6:horn - - - B5 - A5 - G5:lead - - - E5 - F5 -"
+      pulse2: "G5:horn - - - G5 - F5 - E5 - - - C5 - D5 -"
+      triangle: "C2 . G2 C3 C2 . A2 . E2 . B2 E3 F2 . C3 ."
+    Throne:
+      <<: *sun
+      pulse1: "A5:lead - G5 - E5 - D5 . C5:horn - - - - - - ."
+      pulse2: "F5 - E5 - C5 - B4 . G4:horn - - - - - - ."
+      triangle: "F2 . C3 . G2 . G3 . C2 . G2 . C3 . C2 ."
+    Flight:
+      <<: *guard
+      pulse1: "C5 E5 G5 C6 B5 G5 E5 D5 F5 A5 C6 A5 G5:lead:slide - - -"

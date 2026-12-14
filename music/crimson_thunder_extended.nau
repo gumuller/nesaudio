@@ -1,0 +1,56 @@
+title: "Crimson Thunder / Redline"
+composer: NESAUDIO
+genre: Speed Metal
+tempo: 200
+loop_start_beat: 16
+tracker:
+  order: [Ignition, Ignition, Rise, Fill,
+          Charge, Answer, Charge, Answer, Charge, Answer, Rise, Fill,
+          Sky, Ember, Sky, Ember, Sky, Ember, Rise, Fill,
+          Charge, Answer, Charge, Answer, Charge, Answer, Rise, Fill,
+          Half, Half, Ember, Half, Half, Half, Rise, Fill,
+          Solo, Answer, Solo, Ember, Solo, Answer, Rise, Fill,
+          Sky, Ember, Sky, Ember, Sky, Ember, Rise, Fill]
+  patterns:
+    Ignition:
+      pulse1: "A4:pluck . A4 . . A4 A4 . G4 . G4 . E4 . . ."
+      triangle: "A2 - . A2 A2 . A2 . G2 - . G2 E2 - - ."
+      dmc: "kick . . . . . kick . kick . . . tom . . ."
+    Charge: &charge
+      pulse1: "A4:lead A4 A4 A4 G4:lead G4 G4 G4 F4:lead F4 F4 F4 E4 - E4 -"
+      pulse2: "E4 - E4 . D4 - D4 . C4 - C4 . B3 . B3 ."
+      triangle: "A2 A2 E3 A2 G2 G2 D3 G2 F2 F2 C3 F2 E2 E2 B2 E2"
+      noise: &ride "2 . 2 . 6 . 2 . 2 . 2 . 6 . 2 ."
+      dmc: &double "kick . kick . snare . kick kick kick . kick . snare . kick ."
+    Answer:
+      <<: *charge
+      pulse1: "A4:lead - B4 C5 D5 - E5 - C5 B4 A4 G4 E4:lead - - ."
+      pulse2: "C4 . . . F4 . A4 . E4 . . . B3 . D4 ."
+    Rise: &rise
+      pulse1: "F4 G4 A4 B4 C5 D5 E5 F5 G5 E5 D5 C5 B4:lead:slide - - -"
+      pulse2: "C4 - - - D4 - - - G4 - - - E4 - - -"
+      triangle: "F2 . F2 C3 G2 . G2 D3 A2 . A2 E3 B2 . E2 ."
+      noise: *ride
+      dmc: *double
+    Fill:
+      <<: *rise
+      pulse1: "E5:brass - - - B4 - - - E5 . . . . . . ."
+      dmc: "kick . . . snare . kick . tom tom snare . tom snare snare snare"
+    Sky: &sky
+      pulse1: "A5:lead - - - G5 - E5 - F5:lead - - - E5 - D5 -"
+      pulse2: "C5 - - - B4 - G4 - A4 - - - G4 - F4 -"
+      triangle: "A2 . E3 . A3 . E3 . F2 . C3 . F3 . C3 ."
+      noise: *ride
+      dmc: *double
+    Ember:
+      <<: *sky
+      pulse1: "C5:brass - E5 - D5 - C5 - B4:lead - - - E5 - - ."
+      triangle: "C3 . G3 . G2 . D3 . E2 E2 B2 . E3 . E2 ."
+    Half:
+      pulse1: "F4:echo - - - - - - - E4:echo - - - - - - -"
+      triangle: "F2 - C3 . F2 . . . E2 - B2 . E2 . E3 ."
+      noise: "3 . . . 3 . . . 6 . . . 3 . 3 ."
+      dmc: "kick . . . . . kick . snare . . . kick . . ."
+    Solo:
+      <<: *charge
+      pulse1: "A4 C5 E5 A5 B5 A5 G5 E5 F5 A5 C6 A5 B5:lead:vib - - -"

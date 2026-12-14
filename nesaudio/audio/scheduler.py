@@ -6,9 +6,11 @@ note onset, pitch sweep, and preset sound effect is locked to the sample clock
 without UI jitter, ``time.sleep`` threads, or cross-thread channel races.
 """
 
+from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
+from ..music.instruments import Instrument
 from ..music.parser import Song
 
 
@@ -34,6 +36,8 @@ class ScheduledEvent:
     sweep_shift: int = 0
     base_sample: int = 0
     base_duration_samples: int = 0
+    instrument: Optional[Instrument] = None
+    vibrato_delay: float = 0.0
 
 
 # Apply note_off/restore before note_on when two events land on the same sample.
@@ -62,6 +66,8 @@ class EventScheduler:
         self.index = 0
         self.total_samples = 0
         self.base_total_samples = 0
+        self.song_samples = self.base_song_samples = 0
+        self._by_channel: dict[str, list[ScheduledEvent]] = {}
         self.loop_start_sample = 0
         self.base_loop_start_sample = 0
         self.speed = 1.0
@@ -70,9 +76,10 @@ class EventScheduler:
 
     # -- Building -----------------------------------------------------------
 
-    def load_song(self, song: Song):
+    def load_song(self, song: Song, *, strict: bool = False, native: bool = False):
         """Flatten a :class:`Song` into a sorted list of sample-indexed events."""
         sr = self.sample_rate
+        song_end = int(round(song.duration * sr))
         gap_samples = max(1, int(round(_ARTICULATION_GAP_SECONDS * sr)))
         events: List[ScheduledEvent] = []
 
@@ -82,20 +89,22 @@ class EventScheduler:
 
             if channel_name in ("pulse1", "pulse2", "triangle"):
                 sorted_notes = sorted(
-                    (n for n in channel_data.notes if n.frequency > 0),
+                    (n for n in channel_data.notes if n.frequency > 0 and n.duration > 0),
                     key=lambda n: n.time,
                 )
                 for idx, note in enumerate(sorted_notes):
                     start = int(round(note.time * sr))
-                    end = int(round((note.time + note.duration) * sr))
-                    dur_samples = max(1, end - start)
+                    end = min(song_end, int(round((note.time + note.duration) * sr)))
+                    if end <= start:
+                        continue
+                    dur_samples = end - start
 
                     # Re-articulate touching consecutive notes unless legato is requested.
                     if idx + 1 < len(sorted_notes):
                         nxt = sorted_notes[idx + 1]
                         nxt_start = int(round(nxt.time * sr))
-                        if not nxt.legato and nxt_start <= end and nxt_start > start:
-                            cut = min(gap_samples, max(1, dur_samples // 4))
+                        if start < nxt_start <= end:
+                            cut = 0 if strict or nxt.legato else min(gap_samples, max(1, dur_samples // 4))
                             end = max(start + 1, nxt_start - cut)
 
                     duty = (
@@ -115,6 +124,8 @@ class EventScheduler:
                         slide_frequency=note.slide_frequency,
                         vibrato_depth=note.vibrato_depth,
                         vibrato_rate=note.vibrato_rate,
+                        vibrato_delay=note.vibrato_delay,
+                        instrument=song.instruments.get(note.instrument),
                     ))
                     events.append(ScheduledEvent(
                         sample=end,
@@ -125,7 +136,9 @@ class EventScheduler:
             elif channel_name == "noise":
                 for noise_note in channel_data.noise_notes:
                     start = int(round(noise_note.time * sr))
-                    dur = max(1, int(round(noise_note.duration * sr)))
+                    dur = min(song_end - start, round(noise_note.duration * sr))
+                    if dur <= 0:
+                        continue
                     events.append(ScheduledEvent(
                         sample=start,
                         channel=channel_name,
@@ -140,7 +153,9 @@ class EventScheduler:
             elif channel_name == "dmc":
                 for sample_event in channel_data.dmc_samples:
                     start = int(round(sample_event.time * sr))
-                    dur = max(1, int(round(sample_event.duration * sr)))
+                    dur = min(song_end - start, round(sample_event.duration * sr))
+                    if dur <= 0:
+                        continue
                     events.append(ScheduledEvent(
                         sample=start,
                         channel=channel_name,
@@ -151,15 +166,17 @@ class EventScheduler:
                     ))
 
         events.sort(key=lambda e: (e.sample, _KIND_ORDER.get(e.kind, 1)))
+        self._by_channel.clear()
         for ev in events:
             ev.base_sample = ev.sample
             ev.base_duration_samples = ev.duration_samples
+            self._by_channel.setdefault(ev.channel, []).append(ev)
 
         self.events = events
         self.index = 0
 
-        song_end = int(round(song.duration * sr))
-        self.base_total_samples = song_end + int(_TAIL_SECONDS * sr)
+        self.song_samples = self.base_song_samples = song_end
+        self.base_total_samples = song_end + (0 if native else int(_TAIL_SECONDS * sr))
         self.base_loop_start_sample = (
             int(round(song.loop_start * sr))
             if song.loop_start is not None
@@ -178,6 +195,7 @@ class EventScheduler:
             if ev.base_duration_samples > 0:
                 ev.duration_samples = max(1, int(round(ev.base_duration_samples / self.speed)))
         self.total_samples = int(round(self.base_total_samples / self.speed))
+        self.song_samples = int(round(self.base_song_samples / self.speed))
         self.loop_start_sample = int(round(self.base_loop_start_sample / self.speed))
 
     # -- Playback state -----------------------------------------------------
@@ -196,15 +214,27 @@ class EventScheduler:
 
     def seek(self, sample_pos: int):
         """Advance/rewind event cursor to the first event at or after ``sample_pos``."""
-        target = max(0, sample_pos)
-        lo, hi = 0, len(self.events)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if self.events[mid].sample < target:
-                lo = mid + 1
-            else:
-                hi = mid
-        self.index = lo
+        self.index = bisect_left(self.events, max(0, sample_pos), key=lambda event: event.sample)
+
+    def restore_active(self, sample_pos: int, channels, *, skip: str | None = None,
+                       only: str | None = None) -> None:
+        """Restore just the voices crossing a seek, loop or performer hand-off."""
+        for name, events in self._by_channel.items():
+            if name == skip or (only and name != only):
+                continue
+            index = bisect_left(events, sample_pos, key=lambda e: e.sample)
+            if not index or (index < len(events) and events[index].sample == sample_pos):
+                continue
+            event = events[index - 1]
+            elapsed = sample_pos - event.sample
+            if event.kind == "note_off" or elapsed >= event.duration_samples:
+                continue
+            self._apply(event, channels)
+            channel = channels.get_channel(name)
+            while elapsed > 0 and channel.active:
+                count = min(elapsed, 8192)
+                channel.generate(count)
+                elapsed -= count
 
     # -- Callback-driven application ---------------------------------------
 
@@ -213,10 +243,11 @@ class EventScheduler:
             return self.events[self.index].sample
         return None
 
-    def apply_due(self, sample_pos: int, channels):
+    def apply_due(self, sample_pos: int, channels, skip: str | None = None):
         """Apply every event whose sample index is <= ``sample_pos``."""
         while self.index < len(self.events) and self.events[self.index].sample <= sample_pos:
-            self._apply(self.events[self.index], channels)
+            if self.events[self.index].channel != skip:
+                self._apply(self.events[self.index], channels)
             self.index += 1
 
     def _apply(self, event: ScheduledEvent, channels):
@@ -229,10 +260,12 @@ class EventScheduler:
                 channel.sweep.reset()
             if hasattr(channel, "clear_modulation"):
                 channel.clear_modulation()
+                channel.set_instrument(event.instrument)
             if hasattr(channel, "set_duty_cycle"):
                 channel.set_duty_cycle(event.duty_cycle)
             channel.set_volume(event.volume)
-            channel.set_decay(event.decay)
+            if event.decay is not None or not event.instrument:
+                channel.set_decay(event.decay)
             channel.set_frequency(event.frequency)
             if event.slide_frequency > 0 and hasattr(channel, "set_pitch_slide"):
                 channel.set_pitch_slide(
@@ -241,7 +274,7 @@ class EventScheduler:
             if (event.vibrato_depth > 0 or event.vibrato_rate > 0) and hasattr(
                 channel, "set_vibrato"
             ):
-                channel.set_vibrato(event.vibrato_depth, event.vibrato_rate)
+                channel.set_vibrato(event.vibrato_depth, event.vibrato_rate, event.vibrato_delay)
         elif event.kind == "note_off":
             channel.note_off()
         elif event.kind == "noise_on":

@@ -21,6 +21,7 @@ from .waveforms import (
     generate_triangle_block,
 )
 from ..config import NES_PULSE_DUTY_CYCLES, SAMPLE_RATE
+from ..music.instruments import Instrument
 
 # Sub-block size when modulation (sweep, slide, or vibrato) is active.
 _MOD_STEP_SAMPLES = 64
@@ -36,6 +37,7 @@ class Envelope:
         self.gain = 0.0
         self.gate = False
         self.finished = True
+        self.instant = False
 
     def note_on(self):
         self.gate = True
@@ -53,6 +55,10 @@ class Envelope:
         """Return a length-``num_samples`` gain ramp and advance internal state."""
         if num_samples <= 0:
             return np.zeros(0, dtype=np.float32)
+        if self.instant:
+            self.finished = not self.gate
+            self.gain = float(self.gate)
+            return np.full(num_samples, self.gain, dtype=np.float32)
 
         step = (1.0 / self.attack_samples) if self.gate else (-1.0 / self.release_samples)
         ramp = self.gain + step * np.arange(1, num_samples + 1, dtype=np.float32)
@@ -62,6 +68,17 @@ class Envelope:
         if not self.gate and self.gain <= 0.0:
             self.finished = True
         return ramp
+
+    def timed(self, frames: int, remaining: int) -> tuple[np.ndarray, int]:
+        """The last active sample belongs to the note, even at a block edge."""
+        if remaining < 0 or remaining > frames:
+            return self.process(frames), remaining - frames if remaining >= 0 else -1
+        gain = np.empty(frames, dtype=np.float32)
+        gain[:remaining] = self.process(remaining)
+        self.note_off()
+        if remaining < frames:
+            gain[remaining:] = self.process(frames - remaining)
+        return gain, -1
 
 
 class VolumeDecayEnvelope:
@@ -215,6 +232,7 @@ class BaseChannel:
         self.duty_cycle = 0.5
         self._env = Envelope(sample_rate)
         self._decay = VolumeDecayEnvelope(sample_rate, self.region)
+        self.strict = False
 
     def set_region(self, region: str):
         self.region = region.lower()
@@ -241,7 +259,11 @@ class BaseChannel:
 
     def set_decay(self, decay_seconds: Optional[float], loop: bool = False):
         """Enable or disable hardware-style stepped volume decay."""
-        self._decay.configure_seconds(decay_seconds, loop=loop)
+        if self.strict and decay_seconds and decay_seconds > 0:
+            ticks = decay_seconds * apu.region_frame_rate(self.region) / apu.MAX_VOLUME
+            self._decay.configure_rate(round(ticks) - 1, loop=loop)
+        else:
+            self._decay.configure_seconds(decay_seconds, loop=loop)
 
     def set_decay_rate(self, divider_period: int, loop: bool = False):
         """Enable authentic 2A03 envelope divider decay (period 0..15)."""
@@ -268,6 +290,10 @@ class _PitchedChannel(BaseChannel):
         self._vibrato_depth = 0.0  # semitones
         self._vibrato_rate = 0.0  # Hz
         self._vibrato_phase = 0.0  # cycles
+        self._vibrato_delay = 0
+        self._instrument: Optional[Instrument] = None
+        self._instrument_pos = 0
+        self._macro_level = 15
 
     def clear_modulation(self):
         self._slide_target_freq = 0.0
@@ -276,6 +302,50 @@ class _PitchedChannel(BaseChannel):
         self._vibrato_depth = 0.0
         self._vibrato_rate = 0.0
         self._vibrato_phase = 0.0
+        self._vibrato_delay = 0
+        self.set_instrument(None)
+
+    def set_instrument(self, instrument: Optional[Instrument]):
+        self._instrument = instrument
+        self._instrument_pos = 0
+        self._macro_level = 15
+        if instrument:
+            self.set_decay(instrument.decay)
+            self.set_vibrato(
+                instrument.vibrato_depth, instrument.vibrato_rate, instrument.vibrato_delay
+            )
+
+    @property
+    def level(self) -> int:
+        return apu.volume_to_level(self.volume * self._macro_level / 15)
+
+    def generate(self, num_samples: int) -> np.ndarray:
+        patch = self._instrument
+        if not self.active or (patch is None and not self._vibrato_delay) or num_samples <= 0:
+            return self._synthesize(num_samples)
+        result = np.empty(num_samples, dtype=np.float32)
+        cursor = 0
+        frame = self.sample_rate * 4 / apu.region_frame_rate(self.region)
+        while cursor < num_samples:
+            count = num_samples - cursor
+            if patch:
+                tick = int((self._instrument_pos + 0.5) / frame)
+                if patch.duty:
+                    self.duty_cycle = patch.duty[min(tick, len(patch.duty) - 1)]
+                if patch.envelope:
+                    self._macro_level = patch.envelope[min(tick, len(patch.envelope) - 1)]
+                if tick + 1 < max(len(patch.duty), len(patch.envelope)):
+                    count = min(count, max(1, round((tick + 1) * frame) - self._instrument_pos))
+            if self._vibrato_delay:
+                count = min(count, self._vibrato_delay)
+            result[cursor:cursor + count] = self._synthesize(count)
+            self._vibrato_delay = max(0, self._vibrato_delay - count)
+            self._instrument_pos += count
+            cursor += count
+        return result
+
+    def _synthesize(self, num_samples: int) -> np.ndarray:
+        raise NotImplementedError
 
     def set_pitch_slide(self, target_frequency: float, duration_seconds: float):
         if target_frequency > 0.0 and duration_seconds > 0.0 and self._base_frequency > 0.0:
@@ -288,15 +358,17 @@ class _PitchedChannel(BaseChannel):
             self._slide_total_samples = 0
             self._slide_elapsed = 0
 
-    def set_vibrato(self, depth_semitones: float = 0.0, rate_hz: float = 0.0):
+    def set_vibrato(self, depth_semitones: float = 0.0, rate_hz: float = 0.0,
+                    delay: float = 0.0):
         self._vibrato_depth = max(0.0, float(depth_semitones))
         self._vibrato_rate = max(0.0, float(rate_hz))
         self._vibrato_phase = 0.0
+        self._vibrato_delay = round(delay * self.sample_rate)
 
     def _has_pitch_modulation(self) -> bool:
         return (
             (self._slide_target_freq > 0.0 and self._slide_total_samples > 0)
-            or (self._vibrato_depth > 0.0 and self._vibrato_rate > 0.0)
+            or (not self._vibrato_delay and self._vibrato_depth > 0.0 and self._vibrato_rate > 0.0)
         )
 
     def _next_modulated_frequency(self, step_samples: int) -> float:
@@ -307,7 +379,7 @@ class _PitchedChannel(BaseChannel):
             freq = self._slide_start_freq * ((self._slide_target_freq / self._slide_start_freq) ** frac)
             self._slide_elapsed = min(self._slide_total_samples, self._slide_elapsed + step_samples)
 
-        if self._vibrato_depth > 0.0 and self._vibrato_rate > 0.0 and freq > 0.0:
+        if not self._vibrato_delay and self._vibrato_depth > 0 and self._vibrato_rate > 0 and freq > 0:
             semitone_offset = self._vibrato_depth * np.sin(2.0 * np.pi * self._vibrato_phase)
             freq *= float(2.0 ** (semitone_offset / 12.0))
             self._vibrato_phase = (
@@ -337,6 +409,9 @@ class PulseChannel(_PitchedChannel):
 
     def set_frequency(self, frequency: float):
         """Set frequency in Hz, snapped to the nearest NES pulse timer period."""
+        if self.strict:
+            # A timer-high write restarts the NES eight-step duty sequencer.
+            self.phase = 5 / 8 if self.duty_cycle == 0.75 else 7 / 8
         self.frequency = apu.quantize_pulse_frequency(frequency, self.cpu_clock)
         self._base_frequency = self.frequency
         self._timer = apu.pulse_timer(frequency, self.cpu_clock) if frequency > 0 else apu.TIMER_MAX
@@ -352,7 +427,7 @@ class PulseChannel(_PitchedChannel):
         """Configure the hardware pulse sweep unit."""
         self.sweep.configure(enabled=enabled, period=period, negate=negate, shift=shift)
 
-    def generate(self, num_samples: int) -> np.ndarray:
+    def _synthesize(self, num_samples: int) -> np.ndarray:
         if not self.enabled or self._env.finished or num_samples <= 0:
             return np.zeros(max(0, num_samples), dtype=np.float32)
 
@@ -408,7 +483,7 @@ class TriangleChannel(_PitchedChannel):
         self._base_frequency = self.frequency
         self._env.note_on()
 
-    def generate(self, num_samples: int) -> np.ndarray:
+    def _synthesize(self, num_samples: int) -> np.ndarray:
         if not self.enabled or self._env.finished or num_samples <= 0:
             return np.zeros(max(0, num_samples), dtype=np.float32)
 
@@ -475,26 +550,7 @@ class NoiseChannel(BaseChannel):
         if not self.enabled or self._env.finished or num_samples <= 0:
             return np.zeros(max(0, num_samples), dtype=np.float32)
 
-        # Split the envelope at the exact length-counter expiry sample so short
-        # percussion bursts never overhang into the next audio block.
-        if self.length_remaining >= 0 and self.length_remaining < num_samples:
-            on_count = self.length_remaining
-            off_count = num_samples - on_count
-            self.length_remaining = -1
-
-            gain = np.empty(num_samples, dtype=np.float32)
-            if on_count > 0:
-                gain[:on_count] = self._env.process(on_count)
-            self._env.note_off()
-            if off_count > 0:
-                gain[on_count:] = self._env.process(off_count)
-        else:
-            if self.length_remaining >= num_samples:
-                self.length_remaining -= num_samples
-                if self.length_remaining == 0:
-                    self._env.note_off()
-                    self.length_remaining = -1
-            gain = self._env.process(num_samples)
+        gain, self.length_remaining = self._env.timed(num_samples, self.length_remaining)
 
         levels = self._decay.process(num_samples, self.level)
         shape, self.lfsr_state, self.accumulator = generate_noise_block(
@@ -554,7 +610,9 @@ class DMCChannel(BaseChannel):
     def trigger(self, sample_id: Optional[str] = None,
                 duration: Optional[float] = None):
         """Trigger playback of ``sample_id`` (or the currently loaded sample)."""
-        if sample_id is not None and sample_id in self.sample_bank:
+        if sample_id is not None:
+            if sample_id not in self.sample_bank:
+                return
             self.sample_data = self.sample_bank[sample_id]
             self.current_sample_id = sample_id
         if self.sample_data is not None and len(self.sample_data) > 0:
@@ -580,70 +638,24 @@ class DMCChannel(BaseChannel):
             return np.zeros(max(0, num_samples), dtype=np.float32)
 
         sample_len = len(self.sample_data)
-        dac: NDArray[np.float32] = np.zeros(num_samples, dtype=np.float32)
-        scale = 127.0 * self.volume
-
+        remaining = self.length_remaining
+        if not self.loop:
+            available = sample_len - self.position
+            remaining = available if remaining < 0 else min(remaining, available)
+        count = num_samples if remaining < 0 else min(remaining, num_samples)
+        if not self._env.gate:
+            count = 0
+        raw: NDArray[np.float32] = np.empty(num_samples, dtype=np.float32)
         if self.loop:
-            indices = (self.position + np.arange(num_samples, dtype=np.int64)) % sample_len
-            raw = self.sample_data[indices]
-            self.position = int((self.position + num_samples) % sample_len)
-            dac = (np.clip((raw + 1.0) * 0.5, 0.0, 1.0) * scale).astype(np.float32)
-
-            if self.length_remaining >= 0 and self.length_remaining < num_samples:
-                on_count = self.length_remaining
-                self.length_remaining = -1
-                gain = np.empty(num_samples, dtype=np.float32)
-                if on_count > 0:
-                    gain[:on_count] = self._env.process(on_count)
-                self._env.note_off()
-                gain[on_count:] = self._env.process(num_samples - on_count)
-            else:
-                if self.length_remaining >= num_samples:
-                    self.length_remaining -= num_samples
-                    if self.length_remaining == 0:
-                        self._env.note_off()
-                        self.length_remaining = -1
-                gain = self._env.process(num_samples)
-            return (dac * gain).astype(np.float32)
-
-        # Non-looping playback: vectorize active slice and release cleanly at end
-        # without injecting a DC jump on the tail.
-        remaining_data = max(0, sample_len - self.position)
-        limit = remaining_data
-        if self.length_remaining >= 0:
-            limit = min(limit, self.length_remaining)
-
-        if limit >= num_samples:
-            raw = self.sample_data[self.position:self.position + num_samples]
-            self.position += num_samples
-            if self.length_remaining >= 0:
-                self.length_remaining -= num_samples
-                if self.length_remaining == 0:
-                    self._env.note_off()
-                    self.length_remaining = -1
-            if self.position >= sample_len:
-                self._env.note_off()
-            dac = (np.clip((raw + 1.0) * 0.5, 0.0, 1.0) * scale).astype(np.float32)
-            gain = self._env.process(num_samples)
-            return (dac * gain).astype(np.float32)
-
-        # Sample or duration ends partway through this block.
-        gain = np.empty(num_samples, dtype=np.float32)
-        if limit > 0:
-            raw = self.sample_data[self.position:self.position + limit]
-            self.position += limit
-            dac[:limit] = np.clip((raw + 1.0) * 0.5, 0.0, 1.0) * scale
-            gain[:limit] = self._env.process(limit)
-            tail_level = float(dac[limit - 1])
+            raw[:count] = self.sample_data[(self.position + np.arange(count)) % sample_len]
+            self.position = (self.position + count) % sample_len
         else:
-            last_idx = min(max(0, self.position - 1), sample_len - 1)
-            tail_level = float(np.clip((self.sample_data[last_idx] + 1.0) * 0.5, 0.0, 1.0) * scale)
-
-        self.length_remaining = -1
-        self._env.note_off()
-        dac[limit:] = tail_level
-        gain[limit:] = self._env.process(num_samples - limit)
-        return (dac * gain).astype(np.float32)
+            raw[:count] = self.sample_data[self.position:self.position + count]
+            self.position += count
+        # Hold the last DAC value through release instead of reading the next hit.
+        raw[count:] = self.sample_data[self.position - 1]
+        gain, self.length_remaining = self._env.timed(num_samples, remaining)
+        return np.clip((raw + 1.0) * 0.5, 0.0, 1.0) * (127.0 * self.volume) * gain
 
 
 class ChannelManager:
@@ -668,6 +680,11 @@ class ChannelManager:
         for channel in self.channels:
             channel.set_region(self.region)
 
+    def set_strict(self, enabled: bool) -> None:
+        for channel in self.channels:
+            channel.strict = enabled
+            channel._env.instant = enabled
+
     def get_channel(self, name: str) -> Optional[BaseChannel]:
         channel_map = {
             "pulse1": self.pulse1,
@@ -678,9 +695,13 @@ class ChannelManager:
         }
         return channel_map.get(name.lower())
 
-    def reset_all(self):
-        """Silence and reset every channel to its default playback state."""
+    def reset_all(self, preserve: Optional[str] = None, *, only: Optional[str] = None):
+        """A live performer keeps ownership across seeks and loop boundaries."""
+        keep = self.get_channel(preserve) if preserve else None
+        target = self.get_channel(only) if only else None
         for channel in self.channels:
+            if channel is keep or (target and channel is not target):
+                continue
             channel._env.reset()
             channel._decay.disable()
             if hasattr(channel, "phase"):
@@ -689,8 +710,10 @@ class ChannelManager:
                 channel.clear_modulation()
             if hasattr(channel, "sweep"):
                 channel.sweep.reset()
-        self.noise.lfsr_state = 1
-        self.noise.accumulator = 0.0
-        self.noise.length_remaining = -1
-        self.dmc.position = 0
-        self.dmc.length_remaining = -1
+        if self.noise is not keep and (not target or self.noise is target):
+            self.noise.lfsr_state = 1
+            self.noise.accumulator = 0.0
+            self.noise.length_remaining = -1
+        if self.dmc is not keep and (not target or self.dmc is target):
+            self.dmc.position = 0
+            self.dmc.length_remaining = -1

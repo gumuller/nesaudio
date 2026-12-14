@@ -1,0 +1,160 @@
+# Skywire / V. Twin 3+3+2 figures in B minor give way to the opening call in D major.
+title: "Skywire 05 / Break the Sky"
+composer: NESAUDIO
+genre: Progressive Metal
+tempo: 184
+time_signature: "4/4"
+loop_start_beat: 16
+instruments:
+  razor: {duty: [0.125, 0.5, 0.125], envelope: [15, 15, 13, 10, 8, 6], decay: 0.22}
+  flare: {duty: [0.25, 0.125, 0.25], envelope: [15, 14, 13, 12], vibrato_depth: 0.27, vibrato_rate: 6, vibrato_delay: 0.13}
+  halo: {duty: [0.5, 0.25], envelope: [4, 6, 8, 11, 13, 13], vibrato_depth: 0.16, vibrato_rate: 5.8, vibrato_delay: 0.21}
+tracker:
+  order: [Spark, Coil, Spark, Fracture,
+          Strike, Shard, Strike, Fang, Strike, Shard, Rings, Hit,
+          Blade, Volt, Fire, Siren, Blade, Volt, Rings, Hit,
+          Height, Gravity, Arc, Void, Height, Gravity, Arc, Fall,
+          Cut, Breath, Tide, Alarm,
+          Strike, Shard, Strike, Fang, Blade, Volt, Rings, Fracture,
+          Spiral, Wire, Helix, Siren, Spiral, Wire, Helix, Hit,
+          Height, Gravity, Arc, Void, Height, Gravity, Arc, Fall,
+          Return, Daybreak, Horizon, Clear,
+          Return, Daybreak, Horizon, Land]
+  patterns:
+    Spark:
+      pulse1: "B3:razor . . B3:razor  . . F#4:razor .  B3:razor . . B3:razor  . . C4:razor ."
+      triangle: "B1 . . B1  . . B2 .  B1 . . B1  . . C2 ."
+      dmc: "kick . . kick  . . . .  kick . . kick  . . . ."
+    Coil:
+      pulse2: "F#4:echo - - -  - - C5:echo -  - - - -  B4 - A#4 ."
+      triangle: "B1 . . B1  . . B2 .  C2 . . C2  . . C3 ."
+      noise: "11 . . 10  . . 9 .  8 . . 7  . . 6 ."
+      dmc: "kick . . kick  . . tom .  kick . . kick  . . tom ."
+    Fracture:
+      pulse1: "F#4:flare:slide - - -  - - . .  . . . .  F#5 E5 C#5 A#4"
+      pulse2: "C#4 - - -  - - . .  . . . .  C#5 A#4 F#4 C#4"
+      triangle: "F#2 - - -  - - . .  . . . .  F#2 . F#2 ."
+      dmc: "kick - . .  . . snare .  tom . tom tom  snare snare kick ."
+    Strike: &strike
+      pulse1: "B4:razor . . F#5  - . D5 .  C#5:razor . . B4  - . F#4 ."
+      pulse2: "F#4 . . D5  - . B4 .  A4 . . F#4  - . D4 ."
+      triangle: "B1 . B2 B1  . B2 B1 .  B1 . B2 B1  . B2 F#2 ."
+      noise: &split "3 . 3 6  . 3 3 .  3 . 3 6  . 3 2 ."
+      dmc: "kick . . kick  . . snare .  kick . . kick  . . snare ."
+    Shard: &shard
+      <<: *strike
+      pulse1: "G4:razor . . B4  - . D5 .  G5:flare - F#5 .  E5 D5 B4 ."
+      pulse2: "D4 . . G4  - . B4 .  D5 - D5 .  B4 A4 G4 ."
+      triangle: "G2 . G3 G2  . G3 G2 .  E2 . E3 E2  . E3 B1 ."
+    Fang: &fang
+      <<: *strike
+      pulse1: "C5:razor . . G4  - . E4 .  F#4 - A#4 .  C#5:flare - - ."
+      pulse2: "G4 . . E4  - . C4 .  C#4 - F#4 .  A#4 - - ."
+      triangle: "C2 . C3 C2  . C3 G2 .  F#2 . F#3 F#2  . F#3 A#2 ."
+    Rings:
+      <<: *shard
+      pulse1: "G4 A4 B4 D5  G5 F#5 D5 B4  E4 F#4 G4 B4  E5 D5 B4 G4"
+      pulse2: "D4:brass - - -  B4 - - .  B3:brass - - -  G4 - - ."
+    Hit:
+      <<: *fang
+      pulse1: "C5:brass - . C5  - . C5 .  C#5:flare - - -  . . . ."
+      dmc: "kick . . kick  . . snare .  kick - tom .  snare tom snare ."
+    Blade: &blade
+      <<: *strike
+      pulse1: "B3:razor B3 B3 D4  F#4 . B3 B3  B4 . A4 .  F#4 E4 D4 C#4"
+      pulse2: ". . . .  D4:pluck . . .  F#4:pluck . E4 .  D4 . . ."
+      triangle: "B1 B2 B1 B2  B1 . F#2 .  B2 B1 B2 B1  F#2 . A2 ."
+      noise: &drive "2 . 2 .  5 . 2 .  2 . 2 .  5 . 2 3"
+      dmc: &driveKit "kick kick . kick  snare . kick .  kick kick . kick  snare . kick ."
+    Volt: &volt
+      <<: *blade
+      pulse1: "E4:razor E4 E4 G4  B4 . E4 E4  C#5 . E5 .  A4 G4 F#4 E4"
+      pulse2: ". . . .  G4:pluck . . .  A4:pluck . C#5 .  E4 . . ."
+      triangle: "E2 E3 E2 E3  E2 . B2 .  A2 A1 A2 A1  E2 . A2 ."
+    Fire: &fire
+      <<: *blade
+      pulse1: "D4:razor D4 D4 F#4  A4 . D4 D4  G4 . B4 .  D5 E5 F#5 G5"
+      pulse2: "A3 - - D4  F#4 - - .  D4 - G4 -  B4 - D5 -"
+      triangle: "D2 D3 D2 D3  D2 . A2 .  G2 G3 G2 G3  G2 . D3 ."
+    Siren:
+      <<: *blade
+      pulse1: "F#5:flare - - -  C#6 - A#5 .  F#5 - E5 .  C#5 - - ."
+      pulse2: "A#4:lead - - -  F#5 - C#5 .  A#4 - G4 .  F#4 - - ."
+      triangle: "F#2 . F#2 F#2  F#3 . C#3 .  F#2 . F#2 F#2  F#3 . C#3 ."
+    Height: &height
+      pulse1: "B5:flare - - -  - - A5 -  F#5 - D5 .  E5 - F#5 -"
+      pulse2: "D5:halo - - -  - - C#5 -  A4 - F#4 .  G4 - A4 -"
+      triangle: "G2 - D3 .  G3 . G2 .  G2 - D3 .  G3 . D3 ."
+      noise: "3 . . .  3 . . .  6 . 3 .  3 . 4 ."
+      dmc: "kick - . .  . . kick .  snare - . .  kick . kick ."
+    Gravity:
+      <<: *height
+      pulse1: "E5:flare - - -  - - C#5 -  A4 - C#5 -  E5 - G5 ."
+      pulse2: "C#5:halo - - -  - - A4 -  E4 - A4 -  C#5 - E5 ."
+      triangle: "A1 - E2 .  A2 . A1 .  A1 - E2 .  A2 . E2 ."
+    Arc:
+      <<: *height
+      pulse1: "F#5:flare - - -  D5 - F#5 -  B5 - - C#6  D6:flare - - -"
+      pulse2: "D5:halo - - -  B4 - D5 -  F#5 - - A5  B5 - - -"
+      triangle: "B1 - F#2 .  B2 . B1 .  B1 - F#2 .  B2 . F#2 ."
+    Void:
+      <<: *fang
+      pulse1: "C6:flare - - -  G5 - E5 .  A#5:flare - - -  F#5 - E5 ."
+      pulse2: "G5 - - -  E5 - C5 .  F#5 - - -  C#5 - A#4 ."
+    Fall:
+      <<: *fang
+      pulse1: "C6 B5 G5 E5  C5 B4 G4 E4  F#4:brass - - -  . . . ."
+      dmc: "kick . snare .  kick . snare .  kick . tom tom  . . . ."
+    Cut:
+      pulse1: "B3:echo - - -  - - . .  . . . .  F#4:echo - - -"
+      triangle: "B1 - - -  - - - -  - - - -  - - . ."
+      dmc: "kick - . .  . . . .  . . . .  . . . ."
+    Breath:
+      pulse1: "B4:halo - - -  - - A4 -  G4:halo - - -  - - - ."
+      pulse2: "D4:echo - - -  . . . .  B3:echo - - -  . . . ."
+      triangle: "G2 - - -  - - - -  - - - -  - - . ."
+    Tide:
+      pulse1: "D5:halo - - -  - - A4 -  - B4:halo - -  F#5:echo - - -"
+      pulse2: "G3:pluck . . D4  . . B4 .  . A4 . .  D4 . . ."
+      triangle: "E2 - - -  - - - .  B2 - - -  - - - ."
+    Alarm:
+      pulse1: "F#4:razor . . F#4  . . F#4 .  F#4 A#4 C#5 E5  F#5 - . ."
+      triangle: "F#2 . . F#2  . . F#2 .  F#2 . C#3 .  F#3 . . ."
+      noise: *split
+      dmc: "tom . . tom  . . tom .  snare . snare .  kick kick kick kick"
+    Spiral:
+      <<: *blade
+      pulse1: "B4:flare:slide - - -  D6 C#6 B5 A5  F#5 A5 B5 D6  F#5 D5 B4 F#4"
+    Wire:
+      <<: *volt
+      pulse1: "E4 G4 B4 E5  G5 B5 G5 E5  A4 C#5 E5 A5  C#6 A5 E5 C#5"
+    Helix:
+      <<: *fire
+      pulse1: "D5 F#5 A5 F#5  D5 A4 F#4 D4  G4 B4 D5 G5  B5:flare:vib - - -"
+    Return:
+      pulse1: "A4:brass - D5:flare -  - - F#5 -  E5:flare - - -  D5 - F#5 -"
+      pulse2: "F#4 - A4 -  - - D5 -  C#5 - - -  A4 - D5 -"
+      triangle: "D2 . A2 D3  D2 . D3 .  D2 . A2 D3  F#2 . A2 ."
+      noise: *drive
+      dmc: *driveKit
+    Daybreak:
+      <<: *height
+      pulse1: "B5:halo - - -  - - A5 -  G5 - D5 .  B4 - D5 ."
+      pulse2: "G5:halo - - -  - - F#5 -  D5 - B4 .  G4 - B4 ."
+      noise: *drive
+      dmc: *driveKit
+    Horizon:
+      <<: *volt
+      pulse1: "G5:flare - - F#5  E5 - B4 .  E5 - G5 E5  C#5 - E5 ."
+      pulse2: "E5 - - D5  B4 - G4 .  C#5 - E5 C#5  A4 - C#5 ."
+    Clear:
+      <<: *fire
+      pulse1: "D5:halo - - -  - - A4 -  D5 E5 F#5 G5  A5 B5 C#6 ."
+      pulse2: "A4:halo - - -  - - F#4 -  A4 B4 D5 E5  F#5 G5 A5 ."
+      triangle: "D2 . A2 .  D3 . D2 .  A1 . E2 .  A2 . E2 ."
+    Land:
+      pulse1: "D6:flare - - -  A5 - F#5 -  D5:halo - - -  - - - ."
+      pulse2: "A5:halo - - -  F#5 - D5 -  A4:halo - - -  - - - ."
+      triangle: "D2 - - -  A2 - - -  D3 - - -  - - - ."
+      noise: "4 . . .  . . . .  6 . . .  . . . ."
+      dmc: "kick - . .  tom . tom .  kick - . .  . . . ."

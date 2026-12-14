@@ -8,6 +8,7 @@ Subcommands:
     nesaudio play <song> [--loop]    Play a .nau song in the terminal
     nesaudio render <song | --all>   Render .nau song(s) to 16-bit WAV
     nesaudio validate [files | --all] Validate .nau file syntax & fields
+    nesaudio compare <song> <ref>    Compare a score to another score or WAV
 """
 
 import argparse
@@ -21,10 +22,12 @@ import numpy as np
 
 from . import __version__
 from .audio.engine import AudioEngine
+from .audio.mixer import PROFILES
 from .audio.render import render_file_to_wav
 from .config import SAMPLE_RATE
 from .music.library import list_songs, resolve_song_path
 from .music.midi_import import import_midi_to_nau
+from .music.native import NATIVE_EXTENSIONS, NativeTrack
 from .music.parser import NAUParser, validate_nau_file
 from .music.player import MusicPlayer
 
@@ -59,7 +62,7 @@ def cmd_tui() -> int:
 
 def cmd_list(directory: Optional[str] = None) -> int:
     """List available .nau songs with metadata."""
-    songs = list_songs(directory)
+    songs = list_songs(directory, include_native=True)
     if not songs:
         print("No .nau files found.")
         return 1
@@ -69,6 +72,11 @@ def cmd_list(directory: Optional[str] = None) -> int:
     print("-" * 86)
     for idx, path in enumerate(songs, 1):
         try:
+            if path.suffix.lower() in NATIVE_EXTENSIONS:
+                native = NativeTrack(path, SAMPLE_RATE)
+                print(f"{idx:2d}  {path.name:30s} {native.song.title[:36]:36s}  {native.count} tracks")
+                native.close()
+                continue
             song = parser.parse(str(path))
             print(
                 f"{idx:2d}  {path.name:30s} {song.title[:36]:36s} "
@@ -80,7 +88,7 @@ def cmd_list(directory: Optional[str] = None) -> int:
 
 
 def cmd_play(song_ref: str, loop: bool = False,
-             directory: Optional[str] = None) -> int:
+             directory: Optional[str] = None, *, track: int = 1, profile: str = "classic") -> int:
     """Play a .nau song through the live audio engine."""
     try:
         filepath = resolve_song_path(song_ref, directory)
@@ -96,13 +104,17 @@ def cmd_play(song_ref: str, loop: bool = False,
     player = MusicPlayer(engine)
 
     try:
-        player.load(str(filepath))
+        engine.set_profile(profile)
+        player.load(str(filepath), track=track)
         engine.start()
 
         info = player.get_song_info()
         print(f"Title:    {info['title']}")
         print(f"Composer: {info['composer']}")
-        print(f"Tempo:    {info['tempo']} BPM ({info['region'].upper()})")
+        if player.native:
+            print(f"Track:    {track}/{player.native.count}")
+        else:
+            print(f"Tempo:    {info['tempo']} BPM ({info['region'].upper()})")
         print(f"Duration: {info['duration']:.1f}s" + (" [LOOP]" if loop else ""))
         print("\nPlaying... (Press Ctrl+C to stop)\n")
 
@@ -133,20 +145,26 @@ def cmd_play(song_ref: str, loop: bool = False,
 
 def cmd_render(song_ref: Optional[str], out_path: Optional[str] = None,
                render_all: bool = False, sample_rate: int = SAMPLE_RATE,
-               directory: Optional[str] = None) -> int:
+               directory: Optional[str] = None, *, profile: str = "classic",
+               stems: bool = False, track: int = 1, max_seconds: float = 900.0) -> int:
     """Render one or all .nau songs to WAV files deterministically."""
+    if not 8000 <= sample_rate <= 384000 or not np.isfinite(max_seconds) or max_seconds <= 0:
+        print("Expected 8000..384000 Hz and a positive duration", file=sys.stderr)
+        return 2
     if render_all:
         songs = list_songs(directory)
         if not songs:
             print("No .nau files found.", file=sys.stderr)
             return 1
         out_dir = Path(out_path) if out_path else Path("recordings")
-        out_dir.mkdir(parents=True, exist_ok=True)
         failures = 0
         for nau in songs:
             try:
                 dest = out_dir / (nau.stem + ".wav")
-                _, audio = render_file_to_wav(str(nau), str(dest), sample_rate=sample_rate)
+                _, audio = render_file_to_wav(
+                    str(nau), str(dest), sample_rate, profile=profile, stems=stems,
+                    max_seconds=max_seconds,
+                )
                 peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
                 print(f"OK   {nau.name:34s} {len(audio) / sample_rate:6.2f}s  peak={peak:.3f}")
             except Exception as exc:
@@ -160,14 +178,19 @@ def cmd_render(song_ref: Optional[str], out_path: Optional[str] = None,
 
     try:
         filepath = resolve_song_path(song_ref, directory)
-    except FileNotFoundError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        saved, audio = render_file_to_wav(
+            str(filepath), out_path, sample_rate, profile=profile, track=track, stems=stems,
+            max_seconds=max_seconds,
+        )
+    except (OSError, ValueError, TypeError, RuntimeError, OverflowError) as exc:
+        print(f"FAIL {song_ref}: {exc}", file=sys.stderr)
         return 1
 
-    saved, audio = render_file_to_wav(str(filepath), out_path, sample_rate=sample_rate)
     peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
     print(f"Rendered {len(audio)} samples ({len(audio) / sample_rate:.2f}s) -> {saved}")
     print(f"Peak level: {peak:.3f}")
+    if stems:
+        print(f"Stems: {Path(saved).with_name(Path(saved).stem + '_stems')}")
     return 0
 
 
@@ -224,20 +247,29 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("tui", help="Launch the interactive terminal synthesizer UI (default)")
 
-    p_list = sub.add_parser("list", help="List available .nau music files")
+    p_list = sub.add_parser("list", help="List available .nau, NSF and NSFe music files")
     p_list.add_argument("--dir", dest="directory", help="Additional music directory to scan")
 
-    p_play = sub.add_parser("play", help="Play a .nau music file")
-    p_play.add_argument("song", help="Path, filename, or stem of a .nau song")
+    p_play = sub.add_parser("play", help="Play a score or NSF/NSFe track")
+    p_play.add_argument("song", help="Path, filename, or song name")
     p_play.add_argument("--loop", action="store_true", help="Loop playback continuously")
     p_play.add_argument("--dir", dest="directory", help="Additional music directory to scan")
 
-    p_render = sub.add_parser("render", help="Render .nau file(s) offline to 16-bit WAV")
-    p_render.add_argument("song", nargs="?", help="Path, filename, or stem of a .nau song")
+    p_render = sub.add_parser("render", help="Render a song or all .nau files to WAV")
+    p_render.add_argument("song", nargs="?", help="Path, filename, or song name")
     p_render.add_argument("-o", "--output", dest="output", help="Output WAV path (or dir with --all)")
     p_render.add_argument("--all", dest="render_all", action="store_true", help="Render all songs")
     p_render.add_argument("--sample-rate", type=int, default=SAMPLE_RATE, help="Output sample rate")
     p_render.add_argument("--dir", dest="directory", help="Additional music directory to scan")
+    p_render.add_argument("--stems", action="store_true", help="Also export five isolated .nau channels")
+    p_render.add_argument("--seconds", type=float, default=900.0, help="Maximum render length")
+    for command in (p_play, p_render):
+        command.add_argument("--profile", choices=PROFILES, default="classic")
+        command.add_argument("--track", type=int, default=1, help="NSF/NSFe subtrack (1-based)")
+
+    p_compare = sub.add_parser("compare", help="Compare a song with a .nau or WAV reference")
+    p_compare.add_argument("song")
+    p_compare.add_argument("reference")
 
     p_val = sub.add_parser("validate", help="Validate .nau file(s)")
     p_val.add_argument("files", nargs="*", help="Paths or song names to validate")
@@ -261,7 +293,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "list":
         return cmd_list(directory=args.directory)
     if args.command == "play":
-        return cmd_play(args.song, loop=args.loop, directory=args.directory)
+        return cmd_play(args.song, loop=args.loop, directory=args.directory,
+                        track=args.track, profile=args.profile)
     if args.command == "render":
         return cmd_render(
             args.song,
@@ -269,7 +302,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             render_all=args.render_all,
             sample_rate=args.sample_rate,
             directory=args.directory,
+            profile=args.profile, stems=args.stems, track=args.track, max_seconds=args.seconds,
         )
+    if args.command == "compare":
+        from .music.compare import compare_files
+
+        try:
+            print(compare_files(resolve_song_path(args.song), resolve_song_path(args.reference)))
+            return 0
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            print(f"FAIL {args.song}: {exc}", file=sys.stderr)
+            return 1
     if args.command == "validate":
         return cmd_validate(
             args.files, validate_all=args.validate_all, directory=args.directory

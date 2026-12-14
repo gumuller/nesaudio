@@ -8,6 +8,19 @@ from textual.screen import ModalScreen
 from textual.widgets import Label
 
 _HELP_TEXT = """\
+LISTEN / PERFORM / COMPOSE
+  B                    Cartridge shelf: Space preview, Enter play
+  F / V / C / B        Star / favorites / cycle genres / all (in shelf)
+  N / A / L            New list / add or remove / browse playlists
+  Ctrl+Up / Down       Next / previous NSF or NSFe subtrack
+  Enter                Take over selected .nau voice / give it back
+  Ctrl+A / B / L       Set practice start / end / clear range
+  Ctrl+O               Mixer: Tab profile, arrows pan/EQ/delay/reverb
+  Ctrl+D               Instrument: Tab preset, arrows edit, Space hear
+  Ctrl+F / Ctrl+R      Fullscreen visualization / CRT scanlines
+  Click timeline/roll  Seek; Shift+click roll to edit selected voice
+  Ctrl+E               Edit the current step of the selected .nau voice
+
 LIVE PLAY & PERFORMANCE
   A S D F G H J K L    White piano keys (or Noise periods when Noise selected)
   W E   T Y U   O P    Black piano keys (sharps)
@@ -30,7 +43,9 @@ MUSIC PLAYER & SEQUENCER
   ← / →                Seek −5s / +5s
   Tab                  Toggle song loop
   F9 / F10             Playback speed −0.25x / +0.25x (0.5x – 2.0x)
-  I                    Open 16-Step Pattern Sequencer (compose & export .nau)
+  I                    Compose: 5-track pattern order, effects and .nau
+  Ctrl+N / D / R / X   New / copy / link / remove bar (in tracker)
+  Tab / E / D / H      Patch / effect / design / hold (in tracker)
 
 VISUALS, SFX & RECORDING
   F7                   Cycle Theme: Classic NES / Famicom Gold / Game Boy DMG

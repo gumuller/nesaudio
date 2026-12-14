@@ -141,6 +141,76 @@ triangle uses the 16-level staircase, noise uses the hardware LFSR + period
 table, and the channels are combined with the console's non-linear mixer and
 analog filter chain.
 
+`loop_start` is the point **after the intro** to return to on subsequent plays.
+Loops wrap at `duration` inside the audio block. Non-looped renders retain a
+250 ms release tail. Give sparse arrangements an explicit duration so final rests
+are preserved. Event volumes must be finite, non-negative multipliers.
+
+## Instruments and section labels
+
+The built-in pitched instruments are `lead`, `bass`, `pluck`, `brass` and `echo`.
+Set `instrument` on a channel or override it per note. Each `duty` or `envelope`
+value lasts one regional frame (60 Hz NTSC, 50 Hz PAL); the last value holds.
+Envelope steps are 4-bit levels from 0 to 15. Vibrato delay and decay are seconds.
+
+```yaml
+title: "Signal"
+genre: "Original"
+tempo: 120
+duration: 4
+loop_start_beat: 4
+sections:
+  - {beat: 0, name: Intro}
+  - {time: 2, name: Pulse}
+instruments:
+  reed:
+    duty: [0.125, 0.25, 0.5]
+    envelope: [6, 11, 15, 13, 11]
+    vibrato_delay: 0.12
+    vibrato_depth: 0.2
+    vibrato_rate: 5
+channels:
+  pulse1:
+    instrument: reed
+    notes:
+      - {beat: 0, pitch: D4, beats: 2, slide_to: A4}
+      - {beat: 4, pitch: F4, beats: 1, instrument: pluck}
+  dmc:
+    samples:
+      - {beat: 4, sample_id: kick, beats: 0.5}
+```
+
+The synthesized DPCM bank provides `kick`, `snare`, `hat`, `tom`, `clap` and
+`zap`. A custom sample with the same name takes precedence.
+
+## Tracker scores
+
+Use `tracker` **instead of** `channels`. Each order entry plays one four-beat
+bar. Pattern names double as section labels. Repeated names share their edits.
+Omitted tracks are silent. The tracker computes the full duration including rests.
+
+```yaml
+title: "Lanterns"
+tempo: 120
+loop_start_beat: 4
+tracker:
+  order: [Intro, Glow, Glow]
+  patterns:
+    Intro:
+      pulse1: "D4:echo - - - . . . . A4:echo - - - . . . ."
+    Glow:
+      pulse1: "D5:lead - . . C5 . A4 . G4:pluck . A4 . F4::slide - - -"
+      triangle: "D2 . A2 . D3 . . . G2 . D3 . A2 . . ."
+      noise: "2 . 3 . 6 . 3 . 2 . 3 . 6 . 2 ."
+      dmc: "kick . . . snare . . . kick . kick . snare . . ."
+```
+
+Each row is a quoted string of 16 whitespace-separated steps. Use `.` for a
+rest, `-` to extend the preceding event, and `pitch:instrument:effect` for
+pitched notes. `A4::vib` omits the instrument. Effects are `accent`, `short`,
+`slide` (one octave up), `vib` and `tie`. For Noise use periods `0`–`15`;
+for DMC use a kit name. Percussion supports `accent` and `short` only.
+
 ## Examples
 
 See the `music/` directory for complete examples.

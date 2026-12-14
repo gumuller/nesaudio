@@ -1,0 +1,50 @@
+title: "Raging Storm / Pressure Drop"
+composer: NESAUDIO
+genre: Thrash Metal
+tempo: 190
+loop_start_beat: 16
+tracker:
+  order: [Static, Static, Warning, Flash,
+          Gale, Hail, Gale, Hail, Gale, Hail, Warning, Flash,
+          Eye, Surge, Eye, Surge, Eye, Surge, Warning, Flash,
+          Gale, Hail, Gale, Hail, Gale, Hail, Warning, Flash,
+          Static, Warning, Static, Warning, Strike, Surge, Strike, Flash,
+          Eye, Surge, Eye, Surge, Eye, Strike, Warning, Flash,
+          Gale, Hail, Gale, Flash]
+  patterns:
+    Static:
+      noise: "13 . . . 10 . 8 . 6 . 4 . 3 . 2 ."
+      pulse2: ". . . . F#3:pluck . . . . . . . G3:pluck . . ."
+      dmc: "kick . . . . . . . . . . . zap . . ."
+    Gale: &gale
+      pulse1: "F#4 F#4 . F#4 G4 . F#4 F#4 A4 . F#4 F#4 E4 . E4 ."
+      pulse2: "C#4 C#4 . C#4 D4 . C#4 C#4 E4 . C#4 C#4 B3 . B3 ."
+      triangle: "F#2 F#2 . F#2 G2 . F#2 F#2 A2 . F#2 F#2 E2 . E2 ."
+      noise: "3 . 2 . 5 . 2 . 3 . 2 2 5 . 3 ."
+      dmc: "kick kick . kick snare . kick kick kick . kick kick snare . kick ."
+    Hail:
+      <<: *gale
+      pulse1: "B4 A4 G4 F#4 E4 F#4 G4 E4 A4 G4 F#4 E4 B3:lead - E4 ."
+      triangle: "B1 . F#2 B1 E2 . E2 G2 A2 . . A1 B1 . E2 ."
+    Warning:
+      <<: *gale
+      pulse1: "G4:brass - - . A4 - . . B4:brass - - . C#5 - - ."
+      pulse2: "D4 - - . E4 - . . F#4 - - . G#4 - - ."
+      triangle: "G2 . G2 G2 A2 . A2 A2 B2 . B2 B2 C#3 . C#2 ."
+    Flash:
+      <<: *gale
+      pulse1: "C#5:echo - - - . . C#5 . C#5:lead:slide - - - . . . ."
+      dmc: "kick . . . tom . kick . zap . tom . snare snare kick kick"
+    Eye: &eye
+      <<: *gale
+      pulse1: "F#5:lead - - - - - C#5 - E5:lead - - - D5 - C#5 ."
+      pulse2: "A4 . C#5 . F#5 . C#5 . G#4 . B4 . E5 . B4 ."
+      triangle: "F#2 - C#3 . F#3 - A2 . E2 - B2 . E3 - B2 ."
+      dmc: "kick . . . snare . kick . . . kick . snare . . ."
+    Surge:
+      <<: *eye
+      pulse1: "B4:lead - A4 - G4 - E4 - F#4 - - - C#5 - - -"
+      triangle: "D2 - A2 . G2 - D3 . F#2 - C#3 . C#2 - G#2 ."
+    Strike:
+      <<: *gale
+      pulse1: "A4 C#5 E5 A5 C#6 A5 E5 C#5 G5 F#5 E5 D5 C#5:lead:vib - - -"

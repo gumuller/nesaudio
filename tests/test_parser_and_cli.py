@@ -32,6 +32,9 @@ def test_all_bundled_songs_parse_cleanly():
         "title: bad_tempo\ntempo: 0\nchannels: {}\n",
         "title: neg_tempo\ntempo: -120\nchannels: {}\n",
         "title: bad_region\ntempo: 120\nregion: mars\nchannels: {}\n",
+        "channels: {pulse1: {notes: [{pitch: A4, volume: .nan}]}}",
+        "channels: {noise: {notes: [{period: 2, volume: .inf}]}}",
+        "channels: {dmc: {samples: [{volume: -.inf}]}}",
         "title: bad_time\ntempo: 120\nchannels:\n  pulse1:\n    notes:\n      - {time: -1.0, pitch: C4, duration: 0.5}\n",
         "title: bad_period\ntempo: 120\nchannels:\n  noise:\n    notes:\n      - {time: 0.0, period: 99, duration: 0.1}\n",
         "title: bad_loop\ntempo: 120\nloop_start: 5.0\nchannels:\n  pulse1:\n    notes:\n      - {time: 0.0, pitch: C4, duration: 1.0}\n",
@@ -94,12 +97,14 @@ def test_cli_list_validate_and_render(tmp_path, capsys):
     assert wav_out.exists()
     with wave.open(str(wav_out), "rb") as w:
         assert w.getnchannels() == 1
-        assert w.getnframes() > 0
+        assert w.getnframes() == 15435
 
     # Invalid file fails validation with non-zero exit code
     bad = tmp_path / "broken.nau"
     bad.write_text("tempo: -5\n", encoding="utf-8")
     assert cli_main(["validate", str(bad)]) == 1
+    assert cli_main(["render", str(bad), "-o", str(wav_out)]) == 1
+    assert "broken.nau" in capsys.readouterr().err
 
 
 def test_cli_renders_without_loading_audio_backend(tmp_path):

@@ -205,6 +205,24 @@ def test_noise_length_counter_is_sample_accurate():
     assert float(np.max(np.abs(out[450:]))) == 0.0
 
 
+@pytest.mark.parametrize("kind", ["noise", "dmc", "looped", "exhausted"])
+@pytest.mark.parametrize("duration", [511, 512, 513])
+def test_percussion_release_does_not_depend_on_block_boundary(kind, duration):
+    def render(sizes):
+        if kind == "noise":
+            channel = NoiseChannel()
+        else:
+            channel = DMCChannel()
+            data = np.linspace(-1, 1, duration if kind == "exhausted" else 1024, dtype=np.float32)
+            channel.load_sample(data, loop=kind == "looped")
+        channel.trigger(duration=None if kind == "exhausted" else duration / 44100)
+        return np.concatenate([channel.generate(n) for n in sizes])
+
+    expected = render([1024])
+    assert expected[:duration].max() > 0
+    assert np.allclose(render([512, 512]), expected, atol=1e-4)
+
+
 def test_dmc_multi_sample_dpcm_and_no_dc_tail():
     dmc = DMCChannel(44100)
     dmc.set_volume(1.0)

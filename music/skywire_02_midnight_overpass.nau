@@ -1,0 +1,125 @@
+# Skywire / II. Syncopated octave bass, neon arpeggios and a late-night radio hook.
+title: "Skywire 02 / Midnight Overpass"
+composer: NESAUDIO
+genre: Synthwave
+tempo: 124
+time_signature: "4/4"
+loop_start_beat: 16
+instruments:
+  neon: {duty: [0.25, 0.5, 0.5, 0.75], envelope: [6, 11, 14, 13, 11, 10], vibrato_depth: 0.18, vibrato_rate: 4.8, vibrato_delay: 0.18}
+  key: {duty: [0.125, 0.25], envelope: [12, 10, 8, 7, 5, 4], decay: 0.34}
+  tape: {duty: [0.5], envelope: [2, 3, 4, 6, 7, 8, 7, 6], vibrato_depth: 0.28, vibrato_rate: 3.5, vibrato_delay: 0.26}
+tracker:
+  order: [Wake, Signs, Turn, Merge,
+          Slip, Glass, Brake, Blue, Slip, Glass, Alley, Pass,
+          Neon, Dash, City, Stereo, Neon, Dash, City, Switch,
+          Hush, Rain, Hush, Merge,
+          Glide, Sparks, Brake, Blue, Glide, Sparks, Alley, Pass,
+          Neon, Dash, City, Stereo, Neon, Twin, Tower, Switch,
+          Wake, Signs, Turn, Last]
+  patterns:
+    Wake:
+      pulse2: &arpF "F#3:key . C#4:key .  E4:key . A4:key .  C#5:key . A4:key .  E4:key . C#4:key ."
+      pulse1: ". . . .  . . . .  G#5:tape - - -  E5:tape - - -"
+      triangle: "F#2 - - -  - - - .  . . . .  . . . ."
+    Signs:
+      pulse2: &arpD "D3:key . A3:key .  C#4:key . E4:key .  F#4:key . E4:key .  C#4:key . A3:key ."
+      pulse1: "C#5:tape - - -  - - - -  . . A4:key .  C#5:key . E5:key ."
+      triangle: "D2 - - -  - - - .  D3 . . .  A2 . . ."
+      noise: &offbeat ". . 3::short .  . . 3::short .  . . 3::short .  . . 3::short ."
+    Turn:
+      pulse2: &arpA "A3:key . C#4:key .  E4:key . G#4:key .  B4:key . G#4:key .  E4:key . C#4:key ."
+      pulse1: "B4:tape - - -  C#5 - - .  . . E5:key .  B4:key . . ."
+      triangle: "A1 - - .  A2 . E2 .  A1 - - .  A2 . E2 ."
+      noise: *offbeat
+      dmc: &four "kick - . .  kick - . .  kick - . .  kick - . ."
+    Merge:
+      pulse1: "G#4:neon - - -  - - B4 .  C#5 - - .  E5 F5 . C#5"
+      pulse2: &arpC "C#4:key . F4:key .  G#4:key . B4:key .  C#5:key . B4:key .  G#4:key . F4:key ."
+      triangle: "C#2 - . C#3  C#2 . G#2 .  C#2 - . .  C#3 . . ."
+      dmc: "kick . . .  clap . . .  kick . tom .  clap . clap clap"
+      noise: ". . 3 .  5 . 3 .  4 4 3 3  2 . . ."
+    Slip: &slip
+      pulse1: ". . C#5:neon -  - E5 . C#5  . A4:neon - -  - . G#4 ."
+      pulse2: *arpF
+      triangle: "F#2 - . F#3  . C#3 F#2 .  F#2 - . F#3  . E3 C#3 ."
+      noise: ". . 2::short .  5 . 3 .  . . 2::short .  5 . 3 2::short"
+      dmc: *four
+    Glass: &glass
+      <<: *slip
+      pulse1: "A4:neon - - C#5  - - . .  . . E5:neon -  C#5 . B4 ."
+      pulse2: *arpD
+      triangle: "D2 - . D3  . A2 D2 .  D2 - . D3  . C#3 A2 ."
+    Brake: &brake
+      <<: *slip
+      pulse1: "C#5:neon - - -  . . B4 C#5  E5:neon - - .  . . . ."
+      pulse2: *arpA
+      triangle: "A1 - . A2  . E2 A1 .  A1 - . A2  . E3 C#3 ."
+    Blue: &blue
+      <<: *slip
+      pulse1: ". . G#4:key .  B4 . E5:neon -  - - G#5 .  E5 - B4 ."
+      pulse2: &arpE "E3:key . B3:key .  D4:key . F#4:key .  G#4:key . F#4:key .  D4:key . B3:key ."
+      triangle: "E2 - . E3  . B2 E2 .  E2 - . E3  . B2 C#3 ."
+    Alley:
+      <<: *slip
+      pulse1: "B4:neon - - .  F#5 - . E5  - D5 - .  B4:neon - - ."
+      pulse2: "B3:key . F#4:key .  A4:key . C#5:key .  D5:key . C#5:key .  A4:key . F#4:key ."
+      triangle: "B1 - . B2  . F#2 B1 .  B1 - . B2  . A2 F#2 ."
+    Pass:
+      <<: *slip
+      pulse1: "G#4:neon - - -  - . B4 .  C#5 - F5 -  G#5 . . ."
+      pulse2: *arpC
+      triangle: "C#2 - . C#3  . G#2 C#2 .  C#2 - . C#3  . . . ."
+      dmc: "kick . . .  clap . . hat  kick . . kick  clap . zap ."
+    Neon:
+      <<: *glass
+      pulse1: "F#5:neon - - E5  . C#5:neon - -  . A4 - C#5  . E5 - ."
+      pulse2: "A4:tape - - -  . . F#4:key .  . . A4:key .  C#5:key - . ."
+      dmc: &back "kick - . kick  clap . . .  kick - . kick  clap . . ."
+    Dash: &dash
+      <<: *blue
+      pulse1: "B4:neon - - -  . . E5 -  G#5:neon - - F#5  . E5 . B4"
+      pulse2: "G#4:tape - - -  . . B4:key .  E5:tape - - -  B4:key . . ."
+      dmc: *back
+    City: &city
+      <<: *slip
+      pulse1: "C#5:neon - - -  - - A4 -  . C#5 E5 .  F#5:neon - A5 ."
+      pulse2: "A4:tape - - -  C#4:key . E4:key .  F#4:tape - - -  A4:key . C#5:key ."
+      dmc: *back
+    Stereo:
+      <<: *brake
+      pulse1: "G#5:neon - - -  E5 - - C#5  - B4 . .  . A4 B4 C#5"
+      pulse2: "E5:tape - - -  C#5 - - A4  - G#4 . .  . E4 G#4 A4"
+      dmc: *back
+    Switch:
+      <<: *city
+      pulse1: "G#5:neon - F#5 -  E5 . C#5 .  F#5:neon - - -  - - - ."
+      dmc: "kick - . .  clap . kick .  kick - . .  hat . hat hat"
+    Hush:
+      pulse1: "D5:tape - - -  - - - -  C#5:tape - - -  - - - ."
+      pulse2: ". . . F#4:key  . . A4:key .  . . . E4:key  . . G#4:key ."
+      triangle: "B1 - - -  - - - -  A1 - - -  - - - -"
+      noise: *offbeat
+    Rain:
+      pulse1: "B4:tape - - -  . G#4:key . .  . . B4:key .  E5:tape - - -"
+      pulse2: *arpE
+      triangle: "E2 - - -  - - - -  B2 - - -  G#2 - - -"
+      dmc: "kick - . .  . . . .  . . . .  clap . . ."
+    Glide:
+      <<: *slip
+      pulse1: "C#4:neon:slide - - -  - - E5 .  A5 G#5 E5 C#5  A4:neon - - ."
+    Sparks:
+      <<: *glass
+      pulse1: ". F#4 A4 C#5  E5 - C#5 A4  D5:key . F#5:key .  E5 . C#5 ."
+    Twin:
+      <<: *dash
+      pulse2: ". . F#4 -  - E4 . C#4  - - . A3  - C#4 . E4"
+    Tower:
+      <<: *city
+      pulse1: "A5:neon - - -  - - G#5 E5  C#5 - . A4  C#5 E5 F#5 ."
+      pulse2: *arpF
+    Last:
+      pulse1: "G#4:neon - B4 -  C#5 - E5 .  F#5:tape - - -  - - - ."
+      pulse2: "E4:key . G#4:key .  B4:key . . .  A4:tape - - -  - - - ."
+      triangle: "E2 - . E3  E2 . C#3 .  F#2 - - -  - - - ."
+      dmc: "kick - . .  clap . . .  kick - . .  . . . ."
